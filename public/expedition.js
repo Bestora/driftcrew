@@ -9,6 +9,7 @@ import {
 } from "./ship.js";
 import { reward } from "./trade.js";
 
+import { board, interact, awayTick } from "./away.js";
 import { modes, stories } from "./catalog.js";
 const crew = (s) => Object.values(s.crew);
 const role = (s, k) => crew(s).some((p) => p.role === k);
@@ -244,6 +245,9 @@ export function enter(s) {
 function log(r, i) {
   r.log = [i, ...r.log].slice(0, 8);
 }
+export function tickMission(s, dt) {
+  if (awayTick(s, dt)) nextChoice(s);
+}
 function nextChoice(s) {
   const r = s.run;
   r.choice = null;
@@ -298,6 +302,11 @@ export function decision(s, dt) {
   )
     return;
   const relic = () => r.queue.push(9);
+  if ((c.key === 2 && i === 2) || (c.key === 4 && i === 0)) {
+    log(r, 10 + c.key * 10 + i);
+    board(s, c.key === 2);
+    return;
+  }
   switch (c.key) {
     case 0:
       if (!i) r.egg = total(s) + 3;
@@ -313,10 +322,6 @@ export function decision(s, dt) {
       if (i === 1) {
         s.credits -= 20;
         r.paid = true;
-      } else if (i === 2) {
-        s.credits += 40;
-        crew(s).forEach((p) => injure(p, 20));
-        r.paid = true;
       } else hazard(s, 2);
       break;
     case 3:
@@ -327,11 +332,7 @@ export function decision(s, dt) {
       if (i === 2) r.scrap += 4;
       break;
     case 4:
-      if (i) s.credits += 30;
-      else {
-        hazard(s, pick(r, [0, 1, 2]));
-        relic();
-      }
+      s.credits += 30;
       break;
     case 5:
       s.credits += i ? 0 : rand(r) < 0.5 ? 20 : -20;
@@ -445,12 +446,21 @@ export function order(s, id, a) {
     k = a.op,
     v = a.v;
   if (!p || !Number.isInteger(v)) return;
+  if (s.phase === "away") {
+    if (!r.away.paused) interact(s, id, a);
+    return;
+  }
   if (s.phase === "decision" && k === "vote" && valid(s, v)) {
     r.choice.votes[id] = v;
     decision(s, 0);
     return;
   }
   if (s.phase === "dock") {
+    if (k === "salvage" && r.visited !== total(s)) {
+      r.visited = total(s);
+      board(s, false, true);
+      return;
+    }
     if (k === "sell" || (k === "move" && Number.isInteger(a.to) && a.to >= 0))
       refit(s, v, k === "sell" ? -1 : a.to);
     if (k === "load" && cargo(s) > 0 && s.credits >= price(s)) {

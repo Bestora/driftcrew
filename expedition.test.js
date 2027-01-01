@@ -137,6 +137,7 @@ test("All voyage lengths, boss gates, choice queues and reachable forks survive 
           "vote",
           r.choice.options.find((i) => valid(s, i)),
         );
+      else if (s.phase === "away") tick(s, 91);
       else if (s.phase === "flight") {
         if (r.boss) {
           s.dist = 99.99;
@@ -216,4 +217,70 @@ test("All boss abilities activate, the secret encounter requires both story flag
     if (kind === 3) assert(r.swallowed);
     if (kind === 5) assert(r.grid.includes(0));
   }
+});
+
+function visit(s, i, id = "host") {
+  op(s, "visit", i, 0, id);
+  for (let n = 0; n < 100 && s.run.away.team[id].path.length; n++)
+    tick(s, 0.06);
+  op(s, "useAway", i, 0, id);
+}
+test("Station recovery requires bringing the cell, collecting the capsule and returning", () => {
+  const s = launch();
+  s.phase = "dock";
+  const before = s.run.scrap;
+  op(s, "salvage");
+  op(s, "useAway", 12);
+  assert(!s.run.away.cell);
+  visit(s, 12);
+  assert.equal(s.run.away.cell, "host");
+  visit(s, 2);
+  visit(s, 3);
+  visit(s, 8);
+  assert.equal(s.run.away.carrier, "host");
+  visit(s, 6);
+  tick(s, 0.1);
+  assert.equal(s.phase, "dock");
+  assert.equal(s.run.scrap, before + 4);
+  assert.equal(s.run.awayResult.credits, 25);
+  op(s, "salvage");
+  assert.equal(s.phase, "dock");
+});
+test("Boarding relay lock expires, pause freezes the clock and success removes pirate fire", () => {
+  const s = launch();
+  s.phase = "decision";
+  s.run.choice = { key: 2, left: 30, options: [0, 1, 2], votes: {} };
+  op(s, "vote", 2);
+  visit(s, 1);
+  tick(s, 15);
+  visit(s, 11);
+  assert(!s.run.away.open);
+  send(s, "pause");
+  const time = s.run.away.time;
+  tick(s, 85);
+  assert.equal(s.run.away.time, time);
+  send(s, "pause");
+  visit(s, 1);
+  visit(s, 8);
+  visit(s, 6);
+  tick(s, 0.1);
+  assert.equal(s.phase, "flight");
+  assert(s.run.paid);
+  assert.equal(s.run.awayResult.credits, 40);
+});
+test("Lost carriers release objectives, recall cannot grant rewards", () => {
+  const s = launch();
+  s.phase = "dock";
+  s.crew.second = { name: "Ada" };
+  op(s, "salvage");
+  visit(s, 12, "second");
+  delete s.crew.second;
+  tick(s, 0.1);
+  assert(!s.run.away.cell);
+  visit(s, 12);
+  assert.equal(s.run.away.cell, "host");
+  send(s, "recall");
+  tick(s, 0.1);
+  assert.equal(s.phase, "dock");
+  assert(!s.run.awayResult.success);
 });

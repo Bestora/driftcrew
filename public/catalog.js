@@ -83,9 +83,9 @@ Sanitäter|Medic|Heilung im Raum|Room healing`);
 export const stories = entries(`
 Ein Ei pulsiert im Wrack|An egg pulses in the wreck|Mitnehmen · 1 Platz|Take · 1 slot|Verkaufen +80 CR|Sell +80 CR|Zerstören|Destroy
 Jemand versteckt sich an Bord|A fugitive hides on board|Schützen · Piratenpass|Protect · pirate pass|Ausliefern +150 CR|Hand over +150 CR
-Piraten verlangen Zoll|Pirates demand tribute|Kämpfen|Fight|Bestechen −20 CR|Bribe −20 CR|Entern · Verletzung, +40 CR|Board · injury, +40 CR
+Piraten verlangen Zoll|Pirates demand tribute|Kämpfen|Fight|Bestechen −20 CR|Bribe −20 CR|Entern · Kern bergen, +40 CR|Board · extract core, +40 CR
 Ein Wal im Netz|A whale in a net|Retten −2 Essen, Relikt|Rescue −2 food, relic|Weiterfliegen|Move on|Bergen +4 Schrott|Salvage +4 scrap
-Verlassene Station|Derelict station|Erkunden · Relikt und Gefahr|Explore · relic and danger|Ausschlachten +30 CR|Strip +30 CR
+Verlassene Station|Derelict station|Andocken · Relikt bergen|Dock · recover relic|Ausschlachten +30 CR|Strip +30 CR
 Alles auf Rot?|All on red?|Setzen ±20 CR|Bet ±20 CR|Passen|Pass
 Grenzkontrolle|Border inspection|Kontrolle zulassen|Allow inspection|Schmuggeln ±50 CR|Smuggle ±50 CR
 Das Wurmloch öffnen?|Open the wormhole?|Springen · Beute auslassen|Jump · skip loot|Kurs halten|Hold course

@@ -30,6 +30,7 @@ import {
 } from "./bridge.js";
 import { fitsModule, total } from "./expedition.js";
 import { cost } from "./trade.js";
+import { landing, result } from "./landing.js";
 import { roles, skins, gear, rank, market, goods } from "./trade.js";
 import {
   distance,
@@ -300,7 +301,7 @@ setInterval(() => {
       Object.values(s.crew).some((p) => p.walking || p.path?.length);
     if (
       now - pub >=
-      (moving || (s.run && s.phase === "flight")
+      (s.phase === "away" || moving || (s.run && s.phase === "flight")
         ? window.dev
           ? 50
           : 110
@@ -602,6 +603,15 @@ function cockpit() {
     if (!s.offers.includes(part)) part = s.offers[0];
     return (
       shop() +
+      (s.run
+        ? s.run.visited !== total(s)
+          ? btn(
+              "op.salvage.0",
+              txt("Station erkunden · 90 s", "Explore station · 90 s"),
+              "wide",
+            )
+          : "<p>" + result(s) + "</p>"
+        : "") +
       '<small class="accent">' +
       tr("WERFT") +
       "</small><h2>" +
@@ -695,6 +705,15 @@ function render() {
   document.body.dataset.phase = s.phase;
   if (s.phase !== "lobby") $("#sim")?.close();
   document.body.classList.toggle("flight", s.phase === "flight");
+  if (s.phase === "away") {
+    if (!$("#awayBoard")) {
+      pressed.clear();
+      opened = false;
+      signature = "";
+    }
+    landing(ui, s, pad ? owner : id, host);
+    return;
+  }
   if (s.phase === "flight") {
     if (!document.querySelector(".bridge")) window.scrollTo(0, 0);
     flight();
@@ -806,6 +825,15 @@ function toast(msg) {
   timeout = setTimeout(() => ($("#toast").textContent = ""), 1800);
 }
 function handle(a) {
+  if (a === "recall" && host && s.phase === "away") {
+    if (
+      confirm(
+        txt("Alle ohne Beute zurückholen?", "Recall everyone without loot?"),
+      )
+    )
+      action("recall");
+    return;
+  }
   if (a === "store" && host && s.phase === "pause" && s.run?.mode !== 4) {
     localStorage.driftSave = JSON.stringify(s);
     return toast(txt("Flug gespeichert", "Flight saved"));
@@ -1197,6 +1225,12 @@ let lastMove = 0;
 function motion() {
   autoRoom = null;
   lastMove = performance.now();
+  if (s.phase === "away")
+    return action("op", {
+      op: "stride",
+      v: +pressed.has("d") - pressed.has("a"),
+      delta: +pressed.has("s") - pressed.has("w"),
+    });
   action("walk", {
     dx: +pressed.has("d") - pressed.has("a"),
     dy: +pressed.has("s") - pressed.has("w"),
@@ -1218,7 +1252,7 @@ function travel(slot) {
 ui.addEventListener("travel", (e) => travel(e.detail));
 document.onkeydown = (e) => {
   if (
-    s?.phase !== "flight" ||
+    !["flight", "away"].includes(s?.phase) ||
     !name ||
     pad ||
     $("dialog") ||
@@ -1231,6 +1265,10 @@ document.onkeydown = (e) => {
     opened = false;
     pressed.add(k);
     motion();
+  }
+  if (s.phase === "away") {
+    if (k === "e") $("#exUse button")?.click();
+    return;
   }
   if (s.run && ["arrowup", "arrowdown", " "].includes(k)) {
     e.preventDefault();
@@ -1504,6 +1542,7 @@ function flight() {
   $("#money").textContent = s.credits + " CR";
   const v = s.event && scenarios[s.event.type];
   const warnings = [];
+  if (result(s)) warnings.push(result(s));
   if (s.run) {
     $("#sector").textContent =
       tr("SEKTOR") + " " + total(s) + "/" + (s.run.length || "∞");

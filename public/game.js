@@ -16,6 +16,7 @@ import {
 } from "./routes.js";
 import { stations, at, move as walk } from "./walk.js";
 import {
+  tickMission,
   startRun,
   order,
   decision,
@@ -102,6 +103,10 @@ export function act(s, id, a) {
         });
       Object.assign(s, fresh(), { crew, turn: s.turn + 1 });
       return;
+    }
+    if (s.phase === "away" && a.turn === s.turn) {
+      if (a.type === "pause") s.run.away.paused = !s.run.away.paused;
+      if (a.type === "recall" && !s.run.away.paused) s.run.away.duration = 0;
     }
     if (a.type === "pause" && ["flight", "pause"].includes(s.phase)) {
       s.phase = s.phase === "pause" ? "flight" : "pause";
@@ -267,6 +272,10 @@ function mend(s) {
 export function tick(s, dt) {
   extendVoyage(s);
   prepare(s);
+  if (s.phase === "away") {
+    tickMission(s, dt);
+    return;
+  }
   Object.values(s.crew).forEach((p, i) => walk(s, p, i, dt));
   if (s.phase === "decision") {
     decision(s, dt);

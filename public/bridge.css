@@ -199,3 +199,291 @@ body[data-phase="dock"] .dock span {
     min-width: 0;
   }
 }
+body[data-phase="away"] #ui {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(290px, 1fr);
+  align-items: center;
+  gap: 26px;
+  max-width: 1280px;
+  width: 94%;
+  margin: auto;
+}
+#landing,
+#brief {
+  min-width: 0;
+  width: 100%;
+}
+.exTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+#landing h2,
+#brief h2 {
+  margin: 4px 0;
+  font: italic 36px/1 title;
+  text-transform: uppercase;
+}
+#landing small,
+#exClock {
+  font: 14px mono;
+  color: #85ecdf;
+}
+#awayBoard {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  aspect-ratio: 1.32;
+  background: linear-gradient(
+      90deg,
+      transparent 11%,
+      #293550 11% 89%,
+      transparent 89%
+    )
+    center/100% 12% no-repeat;
+}
+#awayBoard button {
+  position: relative;
+  margin: 6%;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  border: 3px solid #576d90;
+  border-radius: 14%;
+  background:
+    repeating-linear-gradient(90deg, #ffffff06 0 1px, transparent 1px 17px),
+    repeating-linear-gradient(#ffffff08 0 1px, transparent 1px 17px), #19253d;
+  box-shadow:
+    inset 0 0 0 5px #0e162a,
+    0 0 0 4px #07122a;
+  color: #adc3e7;
+  font: 16px body;
+}
+#awayBoard button:before,
+#awayBoard button:after {
+  content: "";
+  position: absolute;
+  background: #44597d;
+  border: 3px solid #121d33;
+  z-index: -1;
+}
+#awayBoard button:before {
+  left: 37%;
+  right: 37%;
+  top: -19%;
+  bottom: -19%;
+}
+#awayBoard button:after {
+  left: -15%;
+  right: -15%;
+  top: 37%;
+  bottom: 37%;
+}
+#awayBoard {
+  isolation: isolate;
+  overflow: hidden;
+}
+#awayBoard button span {
+  position: absolute;
+  inset: 8px 0 auto;
+}
+#awayBoard button i {
+  font: 38px mono;
+  opacity: 0.5;
+}
+#awayBoard button em {
+  position: absolute;
+  bottom: 6%;
+  right: 12%;
+  font: 15px mono;
+}
+#awayBoard .beacon {
+  border-color: #60ead1;
+  background-color: #164846;
+  color: #83ffe1;
+}
+#awayBoard .pulse {
+  border-color: #ff704e;
+  background-color: #582634;
+  color: #ffb297;
+}
+#awayBoard .here {
+  box-shadow: inset 0 0 0 3px #ffd476;
+}
+#awayBoard .dest {
+  border-style: dashed;
+}
+#awayPeople {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+}
+#awayPeople div {
+  position: absolute;
+  transform: translate(-50%, -38%);
+  transition:
+    top 0.105s linear,
+    left 0.105s linear;
+  display: grid;
+  justify-items: center;
+}
+#awayPeople canvas {
+  width: clamp(32px, 5vw, 60px);
+  image-rendering: pixelated;
+}
+#awayPeople b {
+  font: 12px mono;
+  background: #080e23;
+  padding: 0 3px;
+  max-width: 95px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#awayPeople .mine {
+  z-index: 2;
+  color: #ffda8a;
+}
+#exAlarm {
+  color: #ff9979;
+}
+#exCrew {
+  font: 14px/1.6 mono;
+  color: #9ad5ed;
+  overflow-wrap: anywhere;
+}
+#exUse {
+  min-height: 53px;
+  color: #99eadb;
+}
+#exUse button {
+  width: 100%;
+  background: #89f4d7;
+  color: #09172b;
+}
+#exHost button {
+  font: 15px body;
+  padding: 8px;
+}
+#brief p {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 850px) {
+  body[data-phase="away"] #ui {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: min(96%, 540px);
+  }
+  #landing h2,
+  #brief h2 {
+    font-size: 23px;
+  }
+  #landing small,
+  #exClock,
+  #awayBoard button em {
+    font-size: 11px;
+  }
+  #awayBoard {
+    aspect-ratio: 1.06;
+  }
+  #awayBoard button {
+    font-size: 12px;
+    margin: 6px;
+  }
+  #awayBoard button span {
+    top: 5px;
+  }
+  #awayPeople b {
+    font-size: 10px;
+    max-width: 68px;
+  }
+  #brief {
+    padding: 12px;
+  }
+  #brief p {
+    margin: 5px 0;
+    font-size: 13px;
+  }
+  #exUse {
+    min-height: 42px;
+  }
+  #exUse button {
+    min-height: 39px;
+    padding: 4px;
+  }
+}
+#mixer {
+  position: fixed;
+  top: min(66px, 12dvh);
+  right: 3%;
+  z-index: 200;
+  background: #141d35;
+  color: #fff;
+  padding: 16px;
+  border: 1px solid #576684;
+  border-radius: 14px;
+  box-shadow: 0 12px 40px #060818aa;
+  width: min(316px, 94vw);
+  max-height: 86dvh;
+  overflow: auto;
+  text-align: left;
+}
+#mixer .mixHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+#mixer strong {
+  font: italic 26px title;
+  text-transform: uppercase;
+}
+#mixer button {
+  padding: 7px 12px;
+  min-height: 38px;
+  font: 16px body;
+}
+#mixer label {
+  display: block;
+  font: 16px body;
+}
+#mixer b {
+  float: right;
+  font: 14px mono;
+  color: #86f8e6;
+}
+#mixer input {
+  display: block;
+  width: 100%;
+  height: 34px;
+  margin: 0 0 6px;
+  padding: 0;
+  accent-color: #69f1d0;
+  touch-action: pan-y;
+}
+#mixer #volume-master {
+  accent-color: #ff985b;
+}
+#awayBoard .beacon.pulse {
+  box-shadow: inset 0 0 0 3px #68ffe3;
+}
+#awayBoard button.beacon i {
+  color: #86ffe3;
+  opacity: 1;
+  text-shadow: 0 0 16px #2cfbc5;
+}
+#awayBoard button.pulse em {
+  font-weight: bold;
+}
+@media (max-width: 540px) {
+  #awayPeople div:not(.mine) b {
+    display: none;
+  }
+  #awayPeople b {
+    max-width: 60px;
+  }
+}

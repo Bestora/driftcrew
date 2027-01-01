@@ -16,7 +16,8 @@ Arbeitstitel für ein kooperatives Browser-Spiel. Ein Spieler öffnet die Seite 
 
 - **NPC-Hilfe** lässt sich in Lobby, Flug und Pause über + und − einstellen. Probiert solo zwei Helfer. Bis zu vier NPCs (mit Quartier fünf) laufen selbst zu freien Stationen, bearbeiten Aufgaben nach einer kurzen Arbeitszeit und überlassen euch besetzte Räume. Bei voller Crew macht ein NPC Platz für einen neuen Spieler. Ihr entscheidet über Route, Einkäufe und Anbauten.
 - **Training** in der Lobby öffnet alle 54 Minispiele. Bordausweis und Asteroidenfeld sind direkt oben auswählbar. Minispiele im Flug betreffen vor allem Wartung, Reparatur und Ereignisse. Zwischenfälle haben feste Gegenmaßnahmen.
-- **Ton** startet beim Host mit dem Flug. Auf weiteren Geräten lässt er sich über das Lautsprechersymbol einschalten. Musik und Effekte haben getrennte Regler.
+- **Ton** startet beim Host mit dem Flug. Auf weiteren Geräten lässt er sich über das Lautsprechersymbol einschalten. Das Lautsprechersymbol öffnet Gesamtlautstärke, Musik und Effekte. Die Werte werden pro Browser gespeichert.
+- **Außeneinsatz** – In der Werft könnt ihr einmal pro Stopp eine Station erkunden. Bringt die Zelle vom Generator ins Labor, holt die Kapsel und bringt sie zur Schleuse. Bei Piraten könnt ihr per Abstimmung entern. Überbrückt beide Relais innerhalb von 14 Sekunden, holt den Kern und kehrt zurück. Die Person mit der Beute holt die ganze Crew zurück. Rote Räume vor dem Impuls verlassen.
 
 - **Am PC** mit WASD laufen und mit E die Konsole öffnen. Alternativ einen Raum auf der Karte anklicken oder die Tasten 1 bis 5 benutzen. Über „Handy“ koppelt ihr ein zweites Gerät für Raumwahl und Aufgaben.
 - **Vollbild** schaltet ihr oben rechts ein und aus. Ein Zahnrad mit Namen zeigt, wer gerade eine Aufgabe an der Station bearbeitet. Die Station bleibt für andere zugänglich.
@@ -39,7 +40,8 @@ One player opens the page, copies the crew link and keeps the host tab active. S
 
 - **NPC crew** – Use + and − in the lobby, during flight or while paused. Try two helpers for solo play. Up to four NPCs (five with quarters) walk to free stations, work for a few seconds and yield to players. A new player can replace an NPC when the crew is full. Route choices, purchases and construction stay with the players.
 - **Practice** – Try all 54 minigames from the lobby. Use the shortcuts for Crew pass and Asteroid field. In flight, puzzles focus on maintenance, repairs and events. Incidents have fixed countermeasures.
-- **Audio** – The host starts the soundtrack at launch. On other devices use the speaker icon. Adjust music and effects separately.
+- **Audio** – The host starts the soundtrack at launch. On other devices use the speaker icon. Set master, music and effects levels with the speaker button. Levels persist per browser.
+- **Away team** – Explore a station once per shipyard stop. Carry the cell from the generator to the lab, collect the capsule and return to the airlock. Vote to board pirates, bypass both relays within 14 seconds and steal their core. The carrier extracts everyone at the airlock. Leave red rooms before the pulse.
 - **PC** – Use WASD to move, E to interact, or click a room or press 1–5 to walk there. Use Phone to pair a second device for room selection and tasks.
 - **Fullscreen** toggles in the top right. A gear and name show who is working on a task at a station. Other players can still use it.
 - **Couch co-op** – Select TV only. Scan the shared QR code next to Copy link on each phone. Pick a character, then tap a room. Your character walks there and opens the console automatically.

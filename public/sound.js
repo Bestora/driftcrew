@@ -13,6 +13,8 @@ const mix = (shell.driftMixer ??= {
   enabled: false,
   phase: "lobby",
 });
+// Older live sessions already have a mixer.
+mix.master ??= readLevel("master", 1);
 const cues = {
   click: [0, 0.24, 1.0],
   laser: [1.49, 0.6, 3.2],
@@ -50,8 +52,16 @@ function volumes() {
   const at = mix.ctx.currentTime;
   const level =
     mix.phase === "pause" ? 0.19 : mix.phase === "flight" ? 0.68 : 0.46;
-  mix.track.gain.setTargetAtTime(mix.enabled ? mix.music * level : 0, at, 0.1);
-  mix.effects.gain.setTargetAtTime(mix.enabled ? mix.fx : 0, at, 0.025);
+  mix.track.gain.setTargetAtTime(
+    mix.enabled ? mix.master * mix.music * level : 0,
+    at,
+    0.1,
+  );
+  mix.effects.gain.setTargetAtTime(
+    mix.enabled ? mix.master * mix.fx : 0,
+    at,
+    0.025,
+  );
 }
 async function decode(file) {
   const { default: encoded } = await import("./audio/" + file + ".js");
@@ -138,20 +148,34 @@ export function audioToggle() {
     opened.remove();
     return;
   }
-  if (!mix.enabled) {
-    localStorage.setItem("drift.muted", "0");
+  if (!mix.enabled && localStorage.getItem("drift.muted") !== "1") {
     enable();
   }
   const popup = document.createElement("aside");
   popup.id = "mixer";
-  popup.style.cssText =
-    "position:fixed;top:58px;right:4%;z-index:200;background:#141d35;color:#fff;padding:16px;border:1px solid #576684;border-radius:14px;box-shadow:0 12px 40px #060818aa;width:min(290px,92vw);text-align:left";
+  popup.setAttribute("aria-label", text("Lautstärke", "Volume"));
+  popup.innerHTML =
+    '<div class="mixHead"><strong>' +
+    text("Lautstärke", "Volume") +
+    '</strong><button type="button" aria-label="' +
+    text("Schließen", "Close") +
+    '">×</button></div>';
+  popup.querySelector("button").onclick = () => popup.remove();
+  popup.onkeydown = (e) => {
+    if (e.key === "Escape") {
+      popup.remove();
+      document.querySelector("#audio").focus();
+    }
+    e.stopPropagation();
+  };
   for (const [key, label] of [
+    ["master", text("Gesamt", "Master")],
     ["music", text("Musik", "Music")],
     ["fx", text("Effekte", "Effects")],
   ]) {
     const row = document.createElement("label");
-    row.append(label);
+    const value = document.createElement("b");
+    row.append(label, value);
     const range = document.createElement("input");
     Object.assign(range, {
       type: "range",
@@ -159,9 +183,15 @@ export function audioToggle() {
       max: "100",
       value: Math.round(mix[key] * 100),
     });
-    range.style.cssText =
-      "display:block;width:100%;margin:5px 0 14px;padding:0;accent-color:#69f1d0";
+    range.id = "volume-" + key;
+    range.setAttribute("aria-label", label);
+    function show() {
+      value.textContent = range.value + " %";
+      range.setAttribute("aria-valuetext", value.textContent);
+    }
+    show();
     range.oninput = () => {
+      show();
       mix[key] = Number(range.value) / 100;
       localStorage.setItem("drift." + key, String(mix[key]));
       volumes();
@@ -170,20 +200,21 @@ export function audioToggle() {
     row.append(range);
     popup.append(row);
   }
-  const master = document.createElement("button");
-  master.textContent = text("Stummschalten", "Mute");
-  master.style.cssText = "padding:8px 12px;font-size:15px";
-  master.onclick = () => {
-    localStorage.setItem("drift.muted", "1");
-    mute();
-    popup.remove();
+  const toggle = document.createElement("button");
+  toggle.className = "wide";
+  function update() {
+    toggle.textContent = mix.enabled
+      ? text("Stummschalten", "Mute")
+      : text("Ton einschalten", "Enable sound");
+  }
+  toggle.onclick = () => {
+    localStorage.setItem("drift.muted", mix.enabled ? "1" : "0");
+    if (mix.enabled) mute();
+    else enable();
+    update();
   };
-  const close = document.createElement("button");
-  close.style.cssText = master.style.cssText + ";float:right";
-  close.textContent = "×";
-  close.setAttribute("aria-label", text("Schließen", "Close"));
-  close.onclick = () => popup.remove();
-  popup.append(master, close);
+  update();
+  popup.append(toggle);
   document.body.append(popup);
 }
 document.addEventListener(
