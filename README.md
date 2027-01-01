@@ -6,6 +6,8 @@ Arbeitstitel für ein kooperatives Browser-Spiel. Ein Spieler öffnet die Seite 
 
 ## So fliegt ihr
 
+- **Nächster Schritt** – Oben steht, was gerade ansteht. Tippt auf das Ziel, um hinzulaufen. Bei der Ankunft wechselt die Taste zur passenden Aktion, etwa „Alien vertreiben“. Bei einem Leck führt sie über die Werkstatt zum Ersatzteil. Über die Zahl rechts könnt ihr andere Einsätze wählen. Das violette Bonusspiel ist freiwillig.
+
 - **Einstieg** – Probiert einen Kurzflug mit Abfangjäger und zwei NPCs. Der Host startet am Steuer. Klickt oder tippt auf eine der fünf Radarspuren zum Ausweichen. Am Laser feuert derselbe Klick in die gewählte Spur. Auch die Pfeiltasten ↑ und ↓ funktionieren. Die Leertaste feuert erneut. Zielt bei Bossen auf den hellen Kern.
 - **Strom** – Zieht mit − Energie von einem System ab und verteilt sie mit +. Radar 2 zeigt Minen frühzeitig und durchdringt Nebel. Ohne Antrieb bleibt das Schiff stehen. Ohne Lebenserhaltung sinkt der Sauerstoff. Achtet bei hoher Leistung auf Überhitzung.
 - **Deck** – Schließt Schotten, um Brände und Aliens einzudämmen. Holt Teile aus der Werkstatt und bringt sie zu einem Leck. Die Schleuse entlüftet einen Raum und verletzt alle darin. Bringt verletzte Crewmitglieder zur MedBay. Im Hardcore-Modus fehlt die automatische Erholung.
@@ -27,6 +29,8 @@ Arbeitstitel für ein kooperatives Browser-Spiel. Ein Spieler öffnet die Seite 
 - **Routenkarte** von unten nach oben lesen. Orange zeigt den bisherigen Weg, Türkis die nächsten Sprungziele. Abgedunkelte Ziele sind gesperrt. Auf dem PC zeigt die Maus über einem Ziel die danach noch erreichbaren Wege. Die erste Wahl der Crew zählt.
 
 ## How to play
+
+- **Next step** – The top bar shows the current objective. Tap the destination to walk there, then use the same button to act, for example to repel an alien. For breaches it guides you via the workshop for a spare. Select the number on the right to see other jobs. Purple bonus games are optional.
 
 - **First flight** – Try Quick flight with an interceptor and two NPCs. The host starts at the helm. Click or tap any of the five radar lanes to dodge. At the laser, tap a lane to fire. Use ↑ and ↓ to change lanes or aim and Space to fire again. Hit the bright core to defeat bosses.
 - **Power** – Subtract power with − before adding it elsewhere with +. Radar 2 reveals mines and cuts through fog. No engine power stops the ship. Life support keeps oxygen up. High output generates heat.

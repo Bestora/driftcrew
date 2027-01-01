@@ -1,3 +1,4 @@
+import { guide, guideClick, clearGuide, localAction } from "./guide.js";
 import {
   offline,
   hullLimit,
@@ -826,6 +827,20 @@ function toast(msg) {
   timeout = setTimeout(() => ($("#toast").textContent = ""), 1800);
 }
 function handle(a) {
+  if (a === "moreJobs" || a.startsWith("step.")) {
+    const command = guideClick(a);
+    if (!command) return render();
+    if (command.startsWith("go")) return travel(+command.slice(2), true);
+    if (command === "tab.1") {
+      switchTab(1);
+      render();
+      $("#ops").scrollTop = 0;
+      if (!roomLayout.matches)
+        $("#ops nav")?.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    return handle(command);
+  }
   if (a === "recall" && host && s.phase === "away") {
     if (
       confirm(
@@ -1246,7 +1261,8 @@ function motion() {
     dy: +pressed.has("s") - pressed.has("w"),
   });
 }
-function travel(slot) {
+function travel(slot, guided = false) {
+  if (!guided) clearGuide();
   showMods = false;
   const me = s.crew[pad ? owner : id];
   if (!me || s.phase !== "flight") return;
@@ -1295,7 +1311,11 @@ document.onkeydown = (e) => {
       action("op", { op: room === 6 ? "fire" : "lane", v });
     return;
   }
-  if (k === "e") handle("use");
+  if (k === "e") {
+    const job = s.run && !opened && localAction();
+    handle(job ? "step." + job.id : "use");
+  }
+  if (k === "escape") clearGuide();
   if (k === "escape" && showMods && roomLayout.matches) {
     showMods = false;
     render();
@@ -1320,6 +1340,7 @@ window.onblur = () => {
 function alerts(s) {
   const hints = new Map();
   for (const { slot, type, station, urgency } of needs(s)) {
+    if (s.run && (type === "gun" || type === "solve")) continue;
     const event = type === "event";
     const repair = type === "repair";
     const maintenance = type === "maintain";
@@ -1443,6 +1464,7 @@ document.addEventListener(
   },
   true,
 );
+let lastFix;
 let hints = new Map();
 function flight() {
   const desktop = roomLayout.matches && !pad;
@@ -1490,7 +1512,9 @@ function flight() {
       prevLabel = $("#job")?.textContent;
     signature = sig;
     ui.innerHTML =
-      '<div class="bridge"><div class="telemetry"><b id="sector"></b><span id="health"></span><span id="shield"></span><span id="course"></span><b id="money"></b></div><div id="incident"></div><div class="viewport">' +
+      '<div class="bridge"><div class="telemetry"><b id="sector"></b><span id="health"></span><span id="shield"></span><span id="course"></span><b id="money"></b></div>' +
+      (s.run ? '<section id="guide"></section>' : '<div id="incident"></div>') +
+      '<div class="viewport">' +
       (!pad ? '<canvas id="deck"></canvas>' : "") +
       (s.run
         ? '<aside id="terminal"><canvas id="radar" width="520" height="180"></canvas><div id="ops"></div></aside>'
@@ -1537,6 +1561,7 @@ function flight() {
             : "") +
           "</div>"
         : "") +
+      (s.run ? '<div id="flightNote" hidden></div>' : "") +
       '<div id="mission"></div><footer>' +
       (!pad ? btn("qr", "QR") + btn("copy", tr("Link kopieren")) : "") +
       teamControls() +
@@ -1547,7 +1572,66 @@ function flight() {
       $("#job").textContent = prevLabel;
     }
   }
-  if (s.run) panelRun(s, me, partName);
+  if (s.run) {
+    if (
+      me?.fixed &&
+      me.fixed.until > s.time &&
+      me.fixed.turn === s.turn &&
+      lastFix !== me.fixed.until
+    ) {
+      lastFix = me.fixed.until;
+      toast(
+        "✓ " +
+          txt(
+            [
+              "Brand gelöscht",
+              "Leck abgedichtet",
+              "Alien vertrieben",
+              "Eis entfernt",
+              "Strom repariert",
+              "Raum repariert",
+            ],
+            [
+              "Fire out",
+              "Breach sealed",
+              "Alien repelled",
+              "Ice cleared",
+              "Power restored",
+              "Room repaired",
+            ],
+          )[me.fixed.kind],
+      );
+    }
+    guide(
+      s,
+      me,
+      partName,
+      active,
+      result(s) ||
+        (s.outcome?.until > s.time
+          ? s.outcome.success
+            ? "+15 CR"
+            : txt("Zeit abgelaufen", "Time up")
+          : ""),
+    );
+    panelRun(s, me, partName);
+    const use = $(".controls .use");
+    if (use) {
+      use.classList.toggle("optional", bonusGame && !active);
+      if (!active) {
+        const title =
+          (desktop && !localAction() ? "E · " : "") +
+          (bonusGame
+            ? txt("Bonusspiel", "Bonus game")
+            : service
+              ? txt("Wartung", "Service")
+              : broken
+                ? txt("Reparieren", "Repair")
+                : txt("Aufgabe", "Task"));
+        if (use.textContent !== title) use.textContent = title;
+      }
+    }
+  }
   const workers = new Map();
   for (const p of Object.values(s.crew)) {
     const slot = workingAt(s, p);
@@ -1574,7 +1658,7 @@ function flight() {
     }
     const hint = hints.get(slot);
     const index = base.indexOf(slot);
-    if (index >= 0) {
+    if (index >= 0 && !s.run) {
       const amount = Math.round(charge(s, index) * 100) + "%";
       button.classList.add("meter");
       if (button.style.getPropertyValue("--charge") !== amount)
@@ -1584,7 +1668,7 @@ function flight() {
     const text = hint ? (hint.urgent ? "! " : "") + hint.label : "";
     const status =
       text ||
-      (index >= 0 && charge(s, index) > 0
+      (!s.run && index >= 0 && charge(s, index) > 0
         ? (ready(s, index) ? "✓ " : "") +
           Math.ceil(charge(s, index) * 100) +
           "%"
@@ -1619,9 +1703,7 @@ function flight() {
   $("#course").textContent =
     "➤ " +
     Math.floor(s.dist) +
-    "% ↗ " +
-    Math.round(s.dist + s.thrust) +
-    "%" +
+    (s.run ? "%" : "% ↗ " + Math.round(s.dist + s.thrust) + "%") +
     (s.boost > s.time ? " ⚡" : "");
   for (const [key, fraction] of [
     ["health", s.hp / hullLimit(s)],
@@ -1632,85 +1714,63 @@ function flight() {
       "--amount",
       Math.round(100 * fraction) + "%",
     );
-  $("#incident").classList.toggle(
-    "alarm",
-    !!(
-      s.event ||
-      s.rocks.length ||
-      s.broken.length ||
-      (s.service && s.time >= s.service.until)
-    ),
-  );
   $("#money").textContent = s.credits + " CR";
   const v = s.event && scenarios[s.event.type];
-  const warnings = [];
-  if (result(s)) warnings.push(result(s));
   if (s.run) {
     $("#sector").textContent =
       tr("SEKTOR") + " " + total(s) + "/" + (s.run.length || "∞");
-    if (s.run.heat >= 75) warnings.push(txt("Überhitzung", "Overheating"));
-    if (s.run.oxygen < 35) warnings.push("O₂ !");
-    if (s.run.swallowed)
-      warnings.push(txt("Antrieb auf 4!", "Set engine to 4!"));
-    if (!s.run.grid[0])
-      warnings.push(txt("Antrieb ohne Strom", "Engine unpowered"));
-    if (s.run.boss?.hp > 0)
+  } else {
+    $("#incident").classList.toggle(
+      "alarm",
+      !!(s.event || s.rocks.length || s.broken.length || s.service),
+    );
+    const warnings = [];
+    if (s.rocks.length && (!s.ammo || s.broken.includes(6)))
+      warnings.push("☄ Laser · " + Math.ceil(s.rocks[0] - s.time) + "s");
+    if (v)
       warnings.push(
-        txt("Laser auf den hellen Kern", "Fire laser at the bright core"),
+        v[6] +
+          " " +
+          pick(v) +
+          " · " +
+          v[2 + lang] +
+          " · " +
+          Math.ceil(s.event.until - s.time) +
+          "s",
       );
+    if (s.broken.length)
+      warnings.push(
+        "⚠ " +
+          txt("Reparieren", "Repair") +
+          " · " +
+          s.broken.map(partName).join(" · "),
+      );
+    if (s.service) {
+      const { slot, until, failAt } = s.service;
+      const down = s.time >= until;
+      const remaining = Math.ceil((down ? failAt : until) - s.time);
+      warnings.push(
+        "⚙ " +
+          partName(slot) +
+          " · " +
+          (down
+            ? txt("Bonus aus · Defekt in ", "Offline · Failure in ")
+            : txt("Wartung · Bonus aus in ", "Service · Offline in ")) +
+          remaining +
+          "s",
+      );
+    }
+    $("#incident").textContent =
+      warnings.join("  /  ") ||
+      (s.outcome?.until > s.time
+        ? s.outcome.success
+          ? "+15 CR"
+          : txt("Zeit abgelaufen", "Time up")
+        : s.thrust > 0
+          ? txt("Kurs stabil", "On course")
+          : txt("Steuer bedienen, um zu fliegen", "Use the helm to fly"));
+    if (desktop) $("#incident").title = $("#incident").textContent;
   }
-  if (s.rocks.length && (!s.ammo || s.broken.includes(6)))
-    warnings.push("☄ Laser · " + Math.ceil(s.rocks[0] - s.time) + "s");
-  if (v)
-    warnings.push(
-      v[6] +
-        " " +
-        pick(v) +
-        " · " +
-        v[2 + lang] +
-        " · " +
-        Math.ceil(s.event.until - s.time) +
-        "s",
-    );
-  if (s.run?.haz.length)
-    warnings.push(
-      s.run.haz
-        .slice(0, 2)
-        .map((h) => danger(h.k) + " · " + partName(h.i))
-        .join(" / "),
-    );
-  if (s.broken.length)
-    warnings.push(
-      "⚠ " +
-        txt("Reparieren", "Repair") +
-        " · " +
-        s.broken.map(partName).join(" · "),
-    );
-  if (s.service) {
-    const { slot, until, failAt } = s.service;
-    const down = s.time >= until;
-    const remaining = Math.ceil((down ? failAt : until) - s.time);
-    warnings.push(
-      "⚙ " +
-        partName(slot) +
-        " · " +
-        (down
-          ? txt("Bonus aus · Defekt in ", "Offline · Failure in ")
-          : txt("Wartung · Bonus aus in ", "Service · Offline in ")) +
-        remaining +
-        "s",
-    );
-  }
-  $("#incident").textContent =
-    warnings.join("  /  ") ||
-    (s.outcome?.until > s.time
-      ? s.outcome.success
-        ? "+15 CR"
-        : txt("Zeit abgelaufen", "Time up")
-      : s.thrust > 0
-        ? txt("Kurs stabil", "On course")
-        : txt("Steuer bedienen, um zu fliegen", "Use the helm to fly"));
-  if (desktop) $("#incident").title = $("#incident").textContent;
   $("#mission").textContent =
     (me
       ? me.name +
@@ -1720,11 +1780,16 @@ function flight() {
         rank(me) +
         " · "
       : "") +
-    distance(s.level) +
-    " km · " +
-    txt("Auftrag", "Quest") +
+    (s.run
+      ? txt("Bonusauftrag", "Side quest")
+      : distance(s.level) + " km · " + txt("Auftrag", "Quest")) +
     " · " +
-    labels[q.k] +
+    (s.run
+      ? txt(
+          ["Spur wechseln", "Abschüsse", "Schildpuls"],
+          ["Change lanes", "Kills", "Shield pulse"],
+        )[q.k]
+      : labels[q.k]) +
     " " +
     q.n +
     "/" +

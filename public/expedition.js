@@ -538,7 +538,11 @@ export function order(s, id, a) {
     }
   }
   if (k === "fix" && i >= 0) {
-    const h = r.haz.find((h) => h.i === i);
+    // Guided actions specify the precise hazard. Ignore a stale tap if it moved.
+    const targeted = Number.isInteger(a.to);
+    if (targeted && a.to !== i) return;
+    const h = r.haz.find((h) => h.i === i && (!targeted || h.k === v));
+    if (targeted && !h && v !== 5) return;
     if (!h && !s.broken.includes(i)) return;
     if ((h?.k === 1 || !h) && !p.part) return;
     if (h?.k === 1 || !h) {
@@ -549,6 +553,7 @@ export function order(s, id, a) {
       r.haz.splice(r.haz.indexOf(h), 1);
       if (h.k === 2) r.eater = false;
     } else repair(s, i);
+    if (targeted) p.fixed = { kind: v, turn: s.turn, until: now + 2 };
     reward(s, p, -1);
     return;
   }

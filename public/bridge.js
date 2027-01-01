@@ -11,7 +11,7 @@ import {
 } from "./catalog.js";
 import { reachable } from "./routes.js";
 import { at, rooms } from "./walk.js";
-import { power, offline } from "./ship.js";
+import { power, offline, hullLimit } from "./ship.js";
 import {
   capacity,
   total,
@@ -365,14 +365,13 @@ export function panelRun(s, p, partName) {
     html +=
       "<nav>" +
       t(
-        ["Flug", "Strom", "Deck", "Crew", "Karte"],
-        ["Flight", "Power", "Deck", "Crew", "Map"],
+        ["Raum", "Strom", "Deck", "Crew", "Karte"],
+        ["Room", "Power", "Deck", "Crew", "Map"],
       )
         .map((label, j) =>
           button(
             "tab." + j,
-            label +
-              (j === 2 && r.haz.length ? " !" : j === 3 && level ? " ★" : ""),
+            label + (j === 3 && level ? " ★" : ""),
             tab === j ? "active" : "",
           ),
         )
@@ -381,50 +380,108 @@ export function panelRun(s, p, partName) {
     if (tab === 0) {
       const gun = i === 6,
         helm = i === 8;
+      const destination = p.path?.at(-1);
+      const moving = destination != null;
+      const offlineHere = i >= 0 && offline(s, i);
+      const needsPower =
+        i === 6 ? 2 : i === 8 || i === 2 ? 0 : i === 7 ? 1 : null;
+      const noPower = needsPower != null && !grid[needsPower];
+      const where = moving
+        ? t("Unterwegs zu ", "Walking to ") + partName(destination)
+        : i >= 0
+          ? partName(i)
+          : t("Gang", "Corridor");
+      const tip = moving
+        ? ""
+        : offlineHere
+          ? t("Außer Betrieb", "Offline")
+          : noPower
+            ? t("Strom fehlt", "Unpowered")
+            : gun
+              ? t("Im Radar auf eine Spur feuern", "Tap a radar lane to fire") +
+                cool(r.shot)
+              : helm
+                ? t(
+                    "Im Radar eine Spur zum Ausweichen wählen",
+                    "Tap a radar lane to dodge",
+                  )
+                : i === 12
+                  ? t(
+                      "Schrott repariert die Hülle.",
+                      "Use scrap to repair the hull.",
+                    )
+                  : "";
       html +=
-        '<div class="cmd">' +
-        (gun || helm
-          ? offline(s, i)
-            ? t("Defekt beheben", "Repair fault")
-            : !grid[gun ? 2 : 0]
-              ? t("Strom fehlt", "No power")
-              : gun
-                ? t("Spur antippen zum Feuern", "Tap a lane to fire") +
-                  cool(r.shot)
-                : t("Spur antippen zum Ausweichen", "Tap a lane to dodge")
-          : i >= 0
-            ? partName(i)
-            : "…") +
+        '<div class="roomTitle"><b>' +
+        where +
+        "</b>" +
+        (tip ? "<span>" + tip + "</span>" : "") +
         "</div>";
-      if (!gun) html += button("go6", "◎ Laser");
-      if (!helm) html += button("go8", "➤ " + partName(8));
+      if (noPower && !moving)
+        html += button("tab.1", t("Strom verteilen", "Adjust power"));
+      const control = (key, label, blocked = false) =>
+        '<button data-a="op.' +
+        key +
+        '.0" ' +
+        (blocked ? "disabled" : "") +
+        ">" +
+        label +
+        "</button>";
       const a =
         {
-          7: t("Schildpuls", "Shield pulse"),
-          2: "Boost",
-          12: t("Flicken", "Patch"),
+          7: t("Schildpuls", "Shield pulse") + " +" + grid[1] * 6,
+          2: t("Schub · +12°", "Boost · +12°"),
+          12: t("Hülle +10 · −1 Schrott", "Hull +10 · −1 scrap"),
         }[i] ||
         {
           4: actions[3],
           5: t("Heilen", "Heal"),
           6: t("Abfangen", "Intercept"),
           7: t("Ernte", "Harvest"),
-          8: t("Entern", "Board"),
+          8: t("Angriff · −10 LP", "Raid · −10 HP"),
           9: t("Verwerten", "Recycle"),
           10: t("Forschen", "Research"),
           11: t("Ruhen", "Rest"),
           13: t("Tarnen", "Cloak"),
           14: actions[3],
         }[type];
-      if (a) html += op("station", a + cool(p.use));
-      if (i === 12)
+      if (!moving && a && !offlineHere && !noPower) {
+        const reason =
+          i === 12 && !r.scrap
+            ? t("Kein Schrott", "No scrap")
+            : i === 12 && s.hp >= hullLimit(s)
+              ? t("Hülle intakt", "Hull intact")
+              : type === 6 && !r.targets.length
+                ? t("Kein Ziel", "No target")
+                : "";
+        html += control(
+          "station",
+          reason || a + cool(p.use),
+          !!reason || p.use > s.time || p.life === 0,
+        );
+      }
+      if (i === 12 && !moving && !offlineHere)
         html +=
-          op("part", p.part ? "⚙ ✓" : t("Teil nehmen", "Take part")) +
-          (r.relic.includes(7) ? op("pizza", "Pizza") : "");
-      if (p.role !== 6) html += op("ability", actions[p.role] + cool(p.cool));
+          control(
+            "part",
+            p.part
+              ? t("Teil dabei", "Carrying spare")
+              : t("Ersatzteil nehmen", "Take spare"),
+            p.part,
+          ) + (r.relic.includes(7) ? op("pizza", "Pizza") : "");
+      if (p.role !== 6)
+        html += control(
+          "ability",
+          "✦ " + actions[p.role] + cool(p.cool),
+          p.cool > s.time || p.life === 0,
+        );
+      if (p.part && i !== 12)
+        html +=
+          '<span class="carried">' +
+          t("⚙ Teil dabei", "⚙ Carrying spare") +
+          "</span>";
       if (r.relic.includes(6)) html += op("rewind", "↶ 5s" + cool(r.rewind));
-      if ([1, 3, 5, 7].includes(r.zone))
-        html += "<div>" + name(zones[r.zone], 2) + "</div>";
+
       if (r.pet || r.eater)
         html +=
           "<div>" +
@@ -458,7 +515,6 @@ export function panelRun(s, p, partName) {
             .map((t) => t.lane + 1)
             .join(", ") +
           "</div>";
-      if (p.role === 3) html += "<div>ϟ " + grid.join(" / ") + "</div>";
     }
     if (tab === 1) {
       html +=
@@ -466,18 +522,31 @@ export function panelRun(s, p, partName) {
         (capacity(s) - grid.reduce((a, b) => a + b)) +
         " / " +
         capacity(s) +
-        t(" frei · erst − dann +", " free · subtract to reassign") +
+        t(
+          " frei · Mit − freigeben, mit + zuweisen",
+          " free · Use − to free power, + to assign",
+        ) +
         "</div>" +
         grid
           .map(
             (n, j) =>
               '<div class="powerrow">' +
               systems[j] +
-              button("op.grid." + j + ".-1", "−") +
+              '<button data-a="op.grid.' +
+              j +
+              '.-1" ' +
+              (!n ? "disabled" : "") +
+              ">−</button>" +
               "<b>" +
               n +
               "</b>" +
-              button("op.grid." + j + ".1", "+") +
+              '<button data-a="op.grid.' +
+              j +
+              '.1" ' +
+              (n >= 6 || grid.reduce((a, b) => a + b) >= capacity(s)
+                ? "disabled"
+                : "") +
+              ">+</button>" +
               "</div>",
           )
           .join("");
@@ -485,16 +554,30 @@ export function panelRun(s, p, partName) {
     if (tab === 2) {
       html +=
         "<div>" +
-        t("Schotten, Schleuse und Transport", "Doors, venting and transport") +
+        (power(s, 15)
+          ? t(
+              "Achtung! Entlüften verletzt die Crew im Raum.",
+              "Venting injures everyone in the room.",
+            )
+          : t(
+              "Schotten stoppen Feuer und Aliens.",
+              "Seal doors to contain fires and aliens.",
+            )) +
         "</div>";
       html += rooms(s)
         .map(
           (j) =>
             '<div class="bay">' +
             button("go" + j, partName(j)) +
-            op("door", r.doors.includes(j) ? "🔒" : "🔓", j) +
+            op(
+              "door",
+              r.doors.includes(j) ? t("Öffnen", "Open") : t("Sperren", "Seal"),
+              j,
+            ) +
             (power(s, 15) ? op("vent", t("Luft raus", "Vent"), j) : "") +
-            (type === 8 || p.role === 6 ? op("beam", "⇄", j) : "") +
+            (type === 8 || p.role === 6
+              ? op("beam", t("Beamen", "Beam"), j)
+              : "") +
             "</div>",
         )
         .join("");
@@ -562,31 +645,6 @@ export function panelRun(s, p, partName) {
               "<p>✦ " + name(relics[j]) + " · " + name(relics[j], 2) + "</p>",
           )
           .join("") + report(s);
-    }
-    if (p.life === 0)
-      html +=
-        '<div class="boss">' +
-        t("Verletzt · MedBay", "Injured · medbay") +
-        (r.mode === 4 ? "" : " " + (22 - (p.down || 0)) + "s") +
-        "</div>";
-    if (
-      Object.values(s.crew).some(
-        (q) => q.life === 0 && at(s, q) === i && q !== p,
-      )
-    )
-      html += op("aid", t("Zur MedBay tragen", "Carry to medbay"));
-    if (p.part) html += " ⚙";
-    for (const h of r.haz)
-      html += button(
-        "go" + h.i,
-        "! " + danger(h.k) + " · " + partName(h.i),
-        "risk",
-      );
-    if (r.haz.some((h) => h.i === i) || s.broken.includes(i)) {
-      const need = !r.haz.some((h) => h.i === i && h.k !== 1) && !p.part;
-      html += need
-        ? button("go12", t("Teil aus Werkstatt holen", "Fetch workshop part"))
-        : op("fix", t("Beheben", "Fix"), 0, "active");
     }
   }
   if (live.dataset.html !== html) {

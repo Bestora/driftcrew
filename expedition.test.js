@@ -335,3 +335,57 @@ test("A breach cannot pull a stationary player out of the shield room or interru
     }
   }
 });
+import { objectives } from "./public/objectives.js";
+const guideFor = (s) => objectives(s, s.crew.host, (i) => "Room " + i);
+test("Guidance follows a leak from workshop pickup to the breach, respecting closed doors", () => {
+  const s = launch(),
+    r = s.run,
+    p = s.crew.host;
+  r.haz = [{ i: 7, k: 1, age: 0 }];
+  r.doors = [7];
+  assert.equal(guideFor(s)[0].action, "op.door.7");
+  r.doors = [];
+  assert.equal(guideFor(s)[0].action, "go12");
+  Object.assign(p, center(12));
+  assert.equal(guideFor(s)[0].action, "op.part.0");
+  op(s, "part");
+  assert.equal(guideFor(s)[0].action, "go7");
+  Object.assign(p, center(7));
+  assert.equal(guideFor(s)[0].action, "op.fix.1.7");
+  send(s, "op", { op: "fix", v: 1, to: 7 });
+  assert(!r.haz.length);
+  assert(!p.part);
+});
+test("An alien moving between tap and receipt cannot cause the wrong fix", () => {
+  const s = launch(),
+    r = s.run;
+  r.haz = [
+    { i: 8, k: 0, age: 0 },
+    { i: 8, k: 2, age: 0 },
+  ];
+  assert.equal(guideFor(s)[0].action, "op.fix.2.8");
+  r.haz[1].i = 7;
+  send(s, "op", { op: "fix", v: 2, to: 8 });
+  assert.equal(r.haz.length, 2);
+  assert.equal(guideFor(s)[0].label, "Feuer löschen");
+  Object.assign(s.crew.host, center(7));
+  send(s, "op", { op: "fix", v: 2, to: 7 });
+  assert.equal(r.haz[0].k, 0);
+  assert.equal(r.haz.length, 1);
+});
+test("Guidance honours a teammate's repair, then removes it when fixed", () => {
+  const s = launch();
+  s.broken = [6, 2];
+  s.crew.npc = {
+    bot: true,
+    job: "repair",
+    target: 6,
+    started: 1,
+    name: "Nova",
+    ...center(6),
+  };
+  assert.equal(guideFor(s)[0].slot, 2);
+  assert(guideFor(s).some((j) => j.detail.includes("Nova")));
+  s.broken = [2];
+  assert(!guideFor(s).some((j) => j.id === "broken6"));
+});
