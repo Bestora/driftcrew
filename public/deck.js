@@ -71,6 +71,30 @@ export function deck(canvas, s, id, name, t, hints) {
   for (const side of [-1, 1]) {
     c.save();
     c.scale(1, side);
+    const ship = s.run?.ship ?? 0;
+    const trim = ["#db8352", "#47e6fc", "#8bf3be", "#fac040", "#cb97ff"][ship];
+    if (ship === 1)
+      for (let j = 0; j < 68; j++)
+        box(-108 - j, 118 + j, 82 - j, 1, j % 19 < 4 ? trim : metal);
+    if (ship === 2)
+      for (let j = 0; j < 32; j++) {
+        box(117 + j, 86 + j / 2, 4, 46 - j, navy);
+        box(117 + j, 86 + j / 2, 4, 3, trim);
+        box(117 + j, 130 - j / 2, 4, 3, trim);
+      }
+    if (ship === 3)
+      for (let j = 0; j < 3; j++) {
+        const x = 75 + j * 38;
+        panel(x, 82, 36, 60, navy);
+        panel(x + 3, 85, 30, 54, trim);
+        for (let k = 0; k < 5; k++) box(x + 6, 91 + k * 9, 24, 4, "#9c552c");
+      }
+    if (ship === 4)
+      for (let j = 0; j < 6; j++) {
+        const y = 95 + 13 * j + 4 * Math.sin(t / 500 + j);
+        box(-118 + j * 12, y, 52 - j * 6, 7, trim + "ac");
+        box(-116 + j * 12, y, 43 - j * 6, 2, white);
+      }
     for (let i = 0; i < 80; i++) {
       const a = 26 + Math.floor(i * 0.93),
         span = Math.floor(154 - i * 1.35);
@@ -83,7 +107,7 @@ export function deck(canvas, s, id, name, t, hints) {
           1,
           i < 32 ? "#314262" : i < 51 ? "#657395" : "#303955",
         );
-      if (i > 48 && i < 56) box(-a - span + 6, 55 + i, span - 10, 1, "#e85c49");
+      if (i > 48 && i < 56) box(-a - span + 6, 55 + i, span - 10, 1, trim);
       if (i < 42)
         box(53, 53 + i, 104 - i * 2, 1, i < 33 ? "#344864" : "#99aac7");
     }
@@ -95,7 +119,7 @@ export function deck(canvas, s, id, name, t, hints) {
     }
     panel(-180, 98, 104, 30, navy, 7);
     panel(-177, 100, 94, 23, "#9b3647", 6);
-    panel(-175, 102, 92, 16, "#fc7b41", 5);
+    panel(-175, 102, 92, 16, trim, 5);
     box(-152, 102, 6, 16, white);
     box(-142, 102, 3, 16, white);
     for (let j = 0; j < 5; j++) box(-127 + j * 7, 105, 4, 10, navy);

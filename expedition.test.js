@@ -375,6 +375,8 @@ test("An alien moving between tap and receipt cannot cause the wrong fix", () =>
 });
 test("Guidance honours a teammate's repair, then removes it when fixed", () => {
   const s = launch();
+  s.run.haz = [];
+  s.run.zone = 2;
   s.broken = [6, 2];
   s.crew.npc = {
     bot: true,
@@ -388,4 +390,35 @@ test("Guidance honours a teammate's repair, then removes it when fixed", () => {
   assert(guideFor(s).some((j) => j.detail.includes("Nova")));
   s.broken = [2];
   assert(!guideFor(s).some((j) => j.id === "broken6"));
+});
+test("Relay sequence, timed volley and safe lane", () => {
+  const s = launch(),
+    r = s.run,
+    p = s.crew.host;
+  const b = (r.boss = { kind: 1, hp: 60, max: 100, lane: 1, next: 200 });
+  r.spawn = 200;
+  tick(s, 0.1);
+  assert.deepEqual(b.relays, [2, 12]);
+  op(s, "relay");
+  assert.equal(b.relays.length, 2);
+  for (const slot of [2, 12]) {
+    Object.assign(p, center(slot));
+    op(s, "relay");
+  }
+  assert.ok(b.exposed > s.time);
+  b.hp = 28;
+  tick(s, 0.1);
+  assert.ok(b.lanes.includes(r.lane));
+  Object.assign(p, center(8));
+  op(s, "lane", (r.lane + 1) % 5);
+  assert.ok(!b.lanes.includes(r.lane));
+  b.strike = 0;
+  const hit = s.hit;
+  tick(s, 0.1);
+  assert.equal(s.hit, hit);
+  b.volley = 0;
+  tick(s, 0.1);
+  b.strike = 0;
+  tick(s, 0.1);
+  assert.ok(s.hit > s.time);
 });

@@ -339,6 +339,45 @@ export function objectives(s, p, partName, en = false) {
         "Keep engines and weapons at 3 or less, air at 1.",
       ),
     );
+  const b = r.boss;
+  if (b?.hp > 0) {
+    for (const slot of b.relays || [])
+      if (!offline(s, slot))
+        visit(
+          "relay" + slot,
+          96,
+          t("Panzerung knacken", "Crack armor"),
+          slot,
+          t(
+            "Beide Relais für doppelten Schaden · ",
+            "Link both for double damage · ",
+          ) + seconds(b.until),
+          t("Relais koppeln", "Link relay"),
+          "op.relay.0",
+          "warn",
+        );
+    if (b.lanes?.includes(r.lane)) {
+      const safe = [0, 1, 2, 3, 4].find((n) => !b.lanes.includes(n));
+      if (!r.grid[0])
+        power(
+          "escape",
+          145,
+          t("Salve naht", "Incoming volley"),
+          t("Antrieb einschalten", "Power engines"),
+        );
+      else if (!offline(s, 8))
+        visit(
+          "volley",
+          150,
+          t("Salve in ", "Volley in ") + seconds(b.strike),
+          8,
+          t("Sichere Spur ", "Safe lane ") + (safe + 1),
+          t("Ausweichen", "Dodge"),
+          "op.lane." + safe,
+          "danger",
+        );
+    }
+  }
   if (r.boss?.hp > 0 && !s.broken.includes(6)) {
     if (!r.grid[2])
       power(

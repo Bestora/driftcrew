@@ -356,7 +356,19 @@ export function panelRun(s, p, partName) {
       "/" +
       b.max +
       " · " +
-      name(bosses[b.kind], 2) +
+      t("Phase ", "Phase ") +
+      (b.phase || 1) +
+      " · " +
+      (b.lanes
+        ? t("Salve", "Volley") + cool(b.strike)
+        : b.relays
+          ? t("Relais ", "Relays ") +
+            (2 - b.relays.length) +
+            "/2" +
+            cool(b.until)
+          : b.exposed > s.time
+            ? "×2" + cool(b.exposed)
+            : name(bosses[b.kind], 2)) +
       "</div>";
   if (p) {
     const level =
@@ -417,6 +429,8 @@ export function panelRun(s, p, partName) {
         "</b>" +
         (tip ? "<span>" + tip + "</span>" : "") +
         "</div>";
+      if (!moving && boss && b.relays?.includes(i) && !offlineHere)
+        html += button("op.relay.0", t("Relais koppeln", "Link relay"));
       if (noPower && !moving)
         html += button("tab.1", t("Strom verteilen", "Adjust power"));
       const control = (key, label, blocked = false) =>
@@ -719,6 +733,19 @@ export function radar(canvas, s, p, tick) {
   for (let i = 0; i < 5; i++) {
     const y = 18 + i * 36;
     box(0, y + 17, w, 1, "#bbcafa44");
+    if (r.boss?.hp > 0 && r.boss.lanes?.includes(i)) {
+      box(0, y - 17, w, 35, "#ef264c66");
+      for (let j = 25; j < w; j += 18)
+        for (let k = 0; k < 8; k++)
+          box(j + k * 2, y + 12 - k * 4, 5, 4, "#ff995040");
+      box(
+        20,
+        y + 13,
+        (w - 60) * (1 - (r.boss.strike - s.time) / 5),
+        3,
+        "#ffca88",
+      );
+    }
     if (i === r.lane) box(0, y - 17, w, 35, "#58e2d927");
     c.font = "bold 15px monospace";
     c.fillStyle = "#cdf7fa";
@@ -737,7 +764,9 @@ export function radar(canvas, s, p, tick) {
   }
   const y = 18 + r.lane * 36;
   box(22, y - 3, 19, 6, "#85faff");
+  box(12 + Math.sin(tick / 42) * 7, y - 1, 24, 2, "#e7ffff");
   sprite(0, 51, y, 4);
+  if (s.hit > s.time) box(71, y - 16, 4, 32, "#ff7b55");
   if (r.dodge > s.time) box(68, y - 14, 3, 28, "#52ffed");
   const b = r.boss;
   if (b?.hp > 0) {
@@ -793,6 +822,18 @@ export function radar(canvas, s, p, tick) {
       a.x > (r.zone === 1 ? 0.52 : !r.grid[4] ? 0.32 : a.kind === 2 ? 0.35 : 1)
     )
       continue;
+    if (a.lock != null && (!a.fired || a.flash > s.time)) {
+      const end = 60 + a.x * (w - 105),
+        y = 18 + a.lock * 36;
+      for (let x = 45; x < end; x += a.fired ? 4 : 9)
+        box(
+          x,
+          y + ((a.lane - a.lock) * 36 * (x - 45)) / (end - 45),
+          4,
+          a.fired ? 4 : 2,
+          a.fired ? "#fff1c1" : "#ff445a",
+        );
+    }
     sprite(a.kind + 1, 60 + a.x * (w - 105), 18 + a.lane * 36, 5);
   }
   if (r.beam?.end > s.time)

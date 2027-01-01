@@ -1,3 +1,4 @@
+import { encounter, syncRelay } from "./encounter.js";
 import { at, rooms, stations, center, route } from "./walk.js";
 import {
   adjacent,
@@ -436,7 +437,11 @@ function shoot(s, p, lane, damage) {
       if (p) reward(s, p, 1);
     }
   } else if (b?.hp > 0 && b.lane === lane) {
-    b.hp -= damage;
+    b.hp -= b.relays
+      ? Math.ceil(damage / 3)
+      : b.exposed > s.time
+        ? damage * 2
+        : damage;
     if (p && b.hp <= 0) reward(s, p, 1);
   }
 }
@@ -600,6 +605,7 @@ export function order(s, id, a) {
     p.cool = now + (p.perks?.includes(3) ? 20 : 40);
   }
   if (p.path?.length || i < 0 || offline(s, i)) return;
+  if (k === "relay") syncRelay(s, i);
   if (
     k === "lane" &&
     i === 8 &&
@@ -906,7 +912,18 @@ export function stepRun(s, dt) {
     });
     r.spawn = t + (r.mode === 6 ? 2 : b?.hp > 0 ? 3 : 5.5);
   }
+  encounter(s, damage);
   for (const target of r.targets) {
+    // Fighters lock on once. The tracer stays on its original lane.
+    if (target.kind === 1 && target.x < 0.72 && !target.fired) {
+      target.lock ??= r.lane;
+      if (target.x < 0.48) {
+        target.fired = true;
+        if (target.lock === r.lane) damage(s, 6);
+        target.lane = (target.lane + 1) % 5;
+        target.flash = t + 0.24;
+      }
+    }
     target.x -= dt / (target.kind === 1 ? 6 : 8);
     if (target.x <= 0 && target.lane === r.lane)
       damage(s, target.kind === 2 ? 32 : 22);

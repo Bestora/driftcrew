@@ -1,6 +1,7 @@
 const canvas = document.querySelector("#sky"),
   c = canvas.getContext("2d");
-let seed,
+let region = -1,
+  seed,
   level = 1,
   w,
   h,
@@ -85,6 +86,73 @@ function planet(x, y, r, accent, rings) {
       ];
       if (level === 2 || level === 3)
         pal.splice(3, 5, "#384377", "#547fbc", "#77ceed", accent, "#e1fbff");
+      if (region >= 0) {
+        const terrain =
+          Math.sin(X * 9 + Z * 5) +
+          Math.cos(Y * 12 - X * 6) +
+          Math.sin(X * 24 + Y * 15 + Z * 9) * 0.35;
+        switch (region % 5) {
+          case 0:
+            if (Math.abs(terrain) < 0.12 && Z > 0.15) {
+              rect(i, j, 1, 1, "#ffb347");
+              continue;
+            }
+            v += terrain * 0.09;
+            break;
+          case 1:
+            pal.splice(
+              3,
+              5,
+              "#2b307b",
+              "#5564b1",
+              "#68aefc",
+              "#adf1fc",
+              "#e8fffe",
+            );
+            v += Math.sin(k * 17 + terrain) * 0.15;
+            break;
+          case 2:
+            pal.splice(
+              2,
+              6,
+              ...(terrain > 0.12
+                ? [
+                    "#164553",
+                    "#2a6963",
+                    "#4cb389",
+                    "#bee38f",
+                    "#ecf7b7",
+                    "#fffde1",
+                  ]
+                : [
+                    "#122953",
+                    "#173887",
+                    "#246cb5",
+                    "#5fbbee",
+                    "#adeaff",
+                    "#ffffff",
+                  ]),
+            );
+            if (Math.abs(Y) > 0.8) v += 0.5;
+            break;
+          case 3:
+            pal.splice(
+              3,
+              5,
+              "#58335f",
+              "#953878",
+              "#db5294",
+              "#ffaacc",
+              "#fffaff",
+            );
+            v += Math.cos(terrain * 4) * 0.14;
+            break;
+          case 4:
+            if (Z > 0.24) v = -1;
+            else v += 0.56;
+            break;
+        }
+      }
       rect(
         i,
         j,
@@ -98,7 +166,7 @@ function planet(x, y, r, accent, rings) {
   c.restore();
 }
 function space() {
-  seed = 193 + level;
+  seed = 193 + level + region * 13;
   w = canvas.width = Math.ceil(innerWidth / 2);
   h = canvas.height = Math.ceil(innerHeight / 2);
   const [sun, purple, blue] = themes[level - 1] || themes[0];
@@ -142,7 +210,7 @@ function space() {
     0.855 * h,
     Math.round(Math.min(w * 0.16, h * 0.235)),
     sun,
-    true,
+    region < 0 || [1, 4, 7, 9].includes(region),
   );
   planet(
     0.915 * w,
@@ -183,7 +251,8 @@ let last = 0;
 export function skyFrame(s, t) {
   if (t - last < 45) return;
   last = t;
-  if (!cache || level !== (s?.level || 1)) {
+  if (!cache || level !== (s?.level || 1) || region !== (s?.run?.zone ?? -1)) {
+    region = s?.run?.zone ?? -1;
     level = s?.level || 1;
     space();
   }
