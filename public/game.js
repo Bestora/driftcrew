@@ -225,6 +225,37 @@ export function act(s, id, a) {
     return;
   }
   const k = a.station;
+  if (s.run && a.type === "bonus") {
+    if (
+      s.phase !== "flight" ||
+      !player ||
+      player.bot ||
+      player.path?.length ||
+      !Number.isInteger(k) ||
+      k < 0 ||
+      k >= stations.length ||
+      s.tasks[k] !== a.seq ||
+      at(s, player) !== stations[k] ||
+      s.broken.includes(stations[k]) ||
+      (s.event && scenarios[s.event.type][4] === k)
+    )
+      return;
+    if (k === 0) s.dist = Math.max(s.dist, Math.min(99, s.dist + 5));
+    if (k === 1) s.ammo = Math.min(4, s.ammo + 2);
+    if (k === 2) s.shield = Math.min(60, s.shield + 20);
+    if (k === 3)
+      s.boost = Math.max(
+        s.boost,
+        Math.min(s.time + 30, Math.max(s.time, s.boost) + 12),
+      );
+    if (k === 4) s.spares = Math.min(60, s.spares + 20);
+    s.credits += 5;
+    reward(s, player, k);
+    deal(s, k);
+    s.tasks[k]++;
+    s.flash = { id, k, end: s.time + 0.8 };
+    return;
+  }
   if (
     s.phase !== "flight" ||
     a.type !== "solve" ||

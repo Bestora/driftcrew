@@ -284,3 +284,36 @@ test("Lost carriers release objectives, recall cannot grant rewards", () => {
   assert.equal(s.phase, "dock");
   assert(!s.run.awayResult.success);
 });
+test("Optional station games award one bonus even at full charge, without bypassing movement or emergencies", () => {
+  const s = launch(),
+    p = s.crew.host;
+  tick(s, 0.1);
+  const credits = s.credits;
+  for (const [station, slot] of [8, 6, 7, 2, 12].entries()) {
+    const a = { station, seq: s.tasks[station] };
+    const previous = s.bags[station][0];
+    Object.assign(p, center(slot), { path: [slot] });
+    send(s, "bonus", a);
+    assert.equal(s.tasks[station], 0);
+    p.path = [];
+    send(s, "bonus", a);
+    send(s, "bonus", a);
+    assert.equal(s.tasks[station], 1);
+    assert.notEqual(s.bags[station][0], previous);
+  }
+  assert.equal(p.xp, 5);
+  assert(
+    s.dist >= 5 &&
+      s.ammo === 2 &&
+      s.shield >= 40 &&
+      s.boost > 10 &&
+      s.spares === 20,
+  );
+  assert(s.credits >= credits + 25);
+  s.event = { type: 3, until: 20 };
+  send(s, "bonus", { station: 4, seq: 1 });
+  assert.equal(s.tasks[4], 1);
+  s.event = null;
+  send(s, "bonus", { station: 1, seq: 1 });
+  assert.equal(s.tasks[1], 1);
+});

@@ -1,3 +1,4 @@
+import { press } from "./press.js";
 import { extra } from "./extra.js";
 import { english } from "./lang.js";
 import { shuffle } from "./routes.js";
@@ -60,20 +61,11 @@ export function arcade(root, kind, start, finish) {
       }, ms);
     }
     function drag(el, fn, release) {
-      el.onpointerdown = (e) => {
-        if (!e.isPrimary) return;
-        el.setPointerCapture(e.pointerId);
-        const move = (e) => {
-          const r = field.getBoundingClientRect();
-          fn((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, e);
-        };
-        el.onpointermove = move;
-        move(e);
-        el.onlostpointercapture = () => {
-          el.onpointermove = null;
-          release?.();
-        };
+      const move = (e) => {
+        const r = field.getBoundingClientRect();
+        fn((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, e);
       };
+      press(el, move, () => release?.(), move);
     }
     return { field, label, miss, cells, loop, later, drag };
   }
@@ -577,20 +569,36 @@ export function arcade(root, kind, start, finish) {
     const { label, cells, later, miss } = board(
       "Schnellstart",
       "Quick launch",
-      "Tippe erst, wenn der Startknopf grün wird. Zweimal.",
-      "Wait for the green launch button. Repeat twice.",
+      "Bei GO tippen oder loslassen. Zweimal.",
+      "Tap or release on GO. Repeat twice.",
     );
     let n = 0,
       ready = false,
       serial = 0;
-    const [key] = cells(["…"], 1, () => {
+    const [key] = cells(["…"], 1, () => {});
+    function launch() {
       if (!ready) {
         miss();
         return arm();
       }
       if (++n === 2) done();
       else arm();
-    });
+    }
+    let waiting = false;
+    press(
+      key,
+      () => {
+        waiting = !ready;
+        if (ready) launch();
+      },
+      (released) => {
+        if (waiting && released) launch();
+        waiting = false;
+      },
+    );
+    key.onclick = (e) => {
+      if (e.detail === 0) launch();
+    };
     function arm() {
       ready = false;
       key.classList.remove("lit");
@@ -970,18 +978,18 @@ export function arcade(root, kind, start, finish) {
       amount = 0;
     label("0 %");
     const key = field.lastChild;
-    key.onpointerdown = (e) => {
-      key.setPointerCapture(e.pointerId);
-      startTime = performance.now();
-    };
-    key.onlostpointercapture = () => {
-      if (Math.abs(amount - target) < 11) done();
-      else {
+    press(
+      key,
+      () => {
+        startTime = performance.now();
+      },
+      (released) => {
+        const level = Math.min(100, (performance.now() - startTime) / 23);
         startTime = null;
-        amount = 0;
-        miss();
-      }
-    };
+        if (released && Math.abs(level - target) < 11) done();
+        else if (released) miss();
+      },
+    );
     loop(() => {
       amount =
         startTime === null
@@ -1054,13 +1062,15 @@ export function arcade(root, kind, start, finish) {
     label("0 / 3");
     const keys = cells(["ϟ", "ϟ", "ϟ"], 3, () => {});
     keys.forEach((el, i) => {
-      el.onpointerdown = (e) => {
-        el.setPointerCapture(e.pointerId);
-        active = i;
-      };
-      el.onlostpointercapture = () => {
-        if (i === active) active = -1;
-      };
+      press(
+        el,
+        () => {
+          active = i;
+        },
+        () => {
+          if (i === active) active = -1;
+        },
+      );
     });
     loop((ms) => {
       if (active >= 0) {

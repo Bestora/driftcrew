@@ -148,7 +148,8 @@ export function move(s, p, index, dt) {
   }
 }
 export function allowed(s, p, a) {
-  if (!["solve", "repair", "event", "maintain"].includes(a.type)) return true;
+  if (!["solve", "bonus", "repair", "event", "maintain"].includes(a.type))
+    return true;
   const room = at(s, p);
   return (
     room !== -1 &&

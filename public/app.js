@@ -170,6 +170,7 @@ function receive(m) {
         [
           "op",
           "solve",
+          "bonus",
           "repair",
           "event",
           "maintain",
@@ -1220,6 +1221,15 @@ function starMap() {
     ${lines.join("")}</svg>${nodes.join("")}</div>
     <div class="mapTrade">◇ ${marketName(1)}　✦ ${marketName(2)}</div></section>`;
 }
+// Keep native editing and scrolling, but don't let a long press on a game
+// control select its label and hand the gesture to mobile search.
+document.addEventListener("contextmenu", (e) => {
+  if (
+    (e.pointerType === "touch" || matchMedia("(pointer:coarse)").matches) &&
+    !e.target.closest("input,textarea,select,a,[contenteditable=true]")
+  )
+    e.preventDefault();
+});
 const pressed = new Set();
 let lastMove = 0;
 function motion() {
@@ -1444,16 +1454,17 @@ function flight() {
   const broken = s.broken.includes(room);
   const emergency = s.event && scenarios[s.event.type][4] === k && !broken;
   const service = !broken && s.service?.slot === room ? s.service : null;
-  const can = broken || !!service || (s.run ? !!emergency : k >= 0);
+  const bonusGame = !!s.run && k >= 0 && !broken && !service && !emergency;
+  const can = broken || !!service || k >= 0;
   const dest = me?.path?.at(-1);
   if (!can || dest != null) opened = false;
   if (autoRoom && (autoRoom.turn !== s.turn || me?.moveId > autoRoom.seq))
     autoRoom = null;
   if (autoRoom && me?.moveId === autoRoom.seq && dest == null) {
-    opened = can && autoRoom.slot === room;
+    opened = can && !bonusGame && autoRoom.slot === room;
     autoRoom = null;
   }
-  const active = can && dest == null && (pad || opened);
+  const active = can && dest == null && ((pad && !bonusGame) || opened);
   const sig = JSON.stringify([
     "flight",
     desktop,
@@ -1469,7 +1480,12 @@ function flight() {
     bots(s).length,
     Object.keys(s.crew).length,
   ]);
-  if (signature !== sig) {
+  // Reattaching a held button releases pointer capture on Android.
+  const holding =
+    active &&
+    $("#task [data-holding]") &&
+    $("#task").dataset.key === taskKey(s, room);
+  if (signature !== sig && !holding) {
     const prevTask = $("#console:not([hidden]) #task"),
       prevLabel = $("#job")?.textContent;
     signature = sig;
@@ -1482,7 +1498,7 @@ function flight() {
       '<div id="console" ' +
       (active ? "" : "hidden") +
       ' class="card">' +
-      (pad ? "" : btn("use", "×", "exit")) +
+      (pad && !bonusGame ? "" : btn("use", "×", "exit")) +
       '<small id="job"></small><div id="task"></div></div></div>' +
       (!(host && tv)
         ? '<div class="controls ' +
@@ -1505,15 +1521,17 @@ function flight() {
                 tr(bonus[s.mods.find((m) => m.slot === room).type]) +
                 "</span>"
               : "") +
-          (!pad && can && dest == null
+          ((!pad || bonusGame) && can && dest == null
             ? btn(
                 "use",
-                "E · " +
+                (desktop ? "E · " : "") +
                   (opened
                     ? txt("Schließen", "Close")
                     : broken
                       ? txt("Reparieren", "Repair")
-                      : partName(room)),
+                      : bonusGame
+                        ? txt("Minispiel", "Minigame")
+                        : partName(room)),
                 "use",
               )
             : "") +
@@ -1717,8 +1735,9 @@ function flight() {
   if (!active) return;
   const taskEl = $("#task");
   const key = taskKey(s, room);
-  const full = !broken && !emergency && ready(s, k);
+  const full = !bonusGame && !broken && !emergency && ready(s, k);
   const idle =
+    !bonusGame &&
     !broken &&
     !emergency &&
     !hints.has(room) &&
@@ -1736,19 +1755,27 @@ function flight() {
     (service ? "⚙ " : broken ? "⚠ " : emergency ? "✦ " : "") +
     partName(room) +
     " · " +
-    (service
-      ? txt("Wartung", "Service")
-      : broken
-        ? txt("Reparatur", "Repair")
-        : emergency
-          ? pick(v)
-          : [
-              txt("Schub", "Thrust"),
-              txt("2 Salven", "2 volleys"),
-              tr("Schild"),
-              "Boost",
-              txt("Auto-Reparatur", "Auto repair"),
-            ][k]);
+    (bonusGame
+      ? [
+          txt("+5 % Kurs", "+5% course"),
+          txt("+2 Salven", "+2 volleys"),
+          txt("+20 Schild", "+20 shield"),
+          "+12 s Boost",
+          txt("+20 Reserve", "+20 spares"),
+        ][k] + " · +5 CR"
+      : service
+        ? txt("Wartung", "Service")
+        : broken
+          ? txt("Reparatur", "Repair")
+          : emergency
+            ? pick(v)
+            : [
+                txt("Schub", "Thrust"),
+                txt("2 Salven", "2 volleys"),
+                tr("Schild"),
+                "Boost",
+                txt("Auto-Reparatur", "Auto repair"),
+              ][k]);
   if (full || idle) {
     const value = [
       Math.round(s.dist + s.thrust) + "%",
@@ -1786,8 +1813,17 @@ function flight() {
     if (!root.isConnected || taskEl.dataset.key !== key) return;
     const seq = service ? service.seq : s.tasks[k];
     taskEl.innerHTML = '<h2 class="done">✓</h2>';
+    if (s.run) opened = false;
     action(
-      service ? "maintain" : broken ? "repair" : emergency ? "event" : "solve",
+      bonusGame
+        ? "bonus"
+        : service
+          ? "maintain"
+          : broken
+            ? "repair"
+            : emergency
+              ? "event"
+              : "solve",
       {
         station: Math.max(0, k),
         slot: room,

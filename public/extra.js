@@ -1,3 +1,4 @@
+import { press } from "./press.js";
 import { expansion } from "./expansion.js";
 import { english } from "./lang.js";
 import { shuffle } from "./routes.js";
@@ -24,12 +25,11 @@ export function extra(kind, board, done) {
   const sound = (key) =>
     f.dispatchEvent(new CustomEvent("gamecue", { bubbles: true, detail: key }));
   function held(el, fn) {
-    el.onpointerdown = (e) => {
-      if (!e.isPrimary) return;
-      el.setPointerCapture(e.pointerId);
-      fn(true);
-    };
-    el.onlostpointercapture = () => fn(false);
+    press(
+      el,
+      () => fn(true),
+      () => fn(false),
+    );
   }
   if (kind === "swipe") {
     put("div", "reader", "<i></i><b>› › › › › ›</b>");
