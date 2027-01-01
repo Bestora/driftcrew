@@ -228,6 +228,8 @@ export function audioFrame(s, pad) {
   previous = {
     phase: s.phase,
     hit: s.hit,
+    beam: s.run?.beam?.end,
+    hazards: s.run?.haz.length,
     broken: s.broken.length,
     event: s.event?.type,
     success: s.outcome?.success,
@@ -251,6 +253,8 @@ export function audioFrame(s, pad) {
   }
   if (s.phase === "dock" && s.credits < old.credits) cue("dock", 1.4);
   if (s.phase !== "flight") return;
+  if (s.run?.beam && old.beam !== s.run.beam.end) cue("laser");
+  if (s.run?.haz.length > old.hazards) cue("alert");
   if (s.hit && s.hit !== old.hit) cue("hit");
   if (s.event && old.event == null) cue("alert");
   if (old.broken > s.broken.length || (s.outcome?.success && !old.success))

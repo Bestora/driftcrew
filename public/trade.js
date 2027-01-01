@@ -6,18 +6,15 @@ export const goods = [
   ["Schubzelle +20 %", "Thrust cell +20%", 32],
   ["Laser +1", "Laser +1", 55],
 ];
-export const roles = [
-  ["Pilot", "Pilot"],
-  ["Technik", "Engineer"],
-  ["Schütze", "Gunner"],
-  ["Energie", "Energy"],
-];
+import { classes } from "./catalog.js";
+export const roles = classes;
 export const skins = [
   ["Katze", "Cat"],
   ["Hase", "Rabbit"],
   ["Frosch", "Frog"],
   ["Roboter", "Robot"],
   ["Fuchs", "Fox"],
+  ["Drache", "Dragon"],
 ];
 export const gear = [
   ["Ohne", "None"],
@@ -26,6 +23,7 @@ export const gear = [
   ["Zylinder", "Top hat"],
   ["Antenne", "Antenna"],
   ["Flügel", "Wings"],
+  ["Halo", "Halo"],
 ];
 export const rank = (p) => Math.min(5, 1 + Math.floor((p?.xp || 0) / 4));
 export function economy() {
@@ -50,8 +48,17 @@ export function contract(s) {
   const k = options[Math.floor(Math.random() * options.length)];
   return { k, n: 0, goal: k === 0 && !s ? 2 : 1 };
 }
+export function cost(s, i) {
+  return (
+    goods[i][2] -
+    (s.run
+      ? (Object.values(s.crew).some((p) => p.role === 4) ? 5 : 0) +
+        s.run.rep * 3
+      : 0)
+  );
+}
 export function buy(s, i) {
-  if (!s.stock.includes(i) || goods[i][2] > s.credits) return;
+  if (!s.stock.includes(i) || cost(s, i) > s.credits) return;
   if (i === 0) {
     const cap = hullLimit(s);
     if (s.hp >= cap) return;
@@ -63,7 +70,7 @@ export function buy(s, i) {
   }
   if (i === 2) s.cell = 20;
   if (i === 3) s.laser++;
-  s.credits -= goods[i][2];
+  s.credits -= cost(s, i);
   s.stock = s.stock.filter((x) => x !== i);
 }
 export function reward(s, p, k) {

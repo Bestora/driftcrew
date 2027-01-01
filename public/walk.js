@@ -3,7 +3,10 @@ export const center = (i) => ({
   x: ((i % 5) - 2) * 164,
   y: (Math.floor(i / 5) - 1) * 126,
 });
-export const rooms = (s) => [...stations, ...s.mods.map((m) => m.slot)];
+export const rooms = (s) => [
+  ...stations,
+  ...s.mods.flatMap((m) => [m.slot, ...(m.extra || [])]),
+];
 export function at(s, p) {
   if (!p) return -1;
   return (
@@ -18,10 +21,12 @@ export function fits(s, x, y) {
   return all.some((i) => {
     const dx = Math.abs(x - center(i).x),
       dy = Math.abs(y - center(i).y);
+    const open = (j) =>
+      all.includes(j) && !s.run?.doors.includes(i) && !s.run?.doors.includes(j);
     return (
       (dx <= 57 && dy <= 38) ||
-      (dy <= 14 && dx <= 83 && all.includes(i + Math.sign(x - center(i).x))) ||
-      (dx <= 16 && dy <= 64 && all.includes(i + 5 * Math.sign(y - center(i).y)))
+      (dy <= 14 && dx <= 83 && open(i + Math.sign(x - center(i).x))) ||
+      (dx <= 16 && dy <= 64 && open(i + 5 * Math.sign(y - center(i).y)))
     );
   });
 }
@@ -33,6 +38,8 @@ export function route(s, start, end) {
     if (i === end) return path;
     for (const j of rooms(s)) {
       if (
+        s.run?.doors.includes(i) ||
+        s.run?.doors.includes(j) ||
         seen.has(j) ||
         Math.abs((i % 5) - (j % 5)) +
           Math.abs(Math.floor(i / 5) - Math.floor(j / 5)) !==
@@ -82,6 +89,11 @@ export function move(s, p, index, dt) {
     p.walking = false;
     return;
   }
+  if (s.run && p.life === 0) {
+    p.walking = false;
+    p.path = [];
+    return;
+  }
   let dx = p.until > s.time ? p.dx : 0,
     dy = p.until > s.time ? p.dy : 0;
   if (p.path?.length) {
@@ -93,11 +105,39 @@ export function move(s, p, index, dt) {
       dx = dy = 0;
     }
   }
+  let speed = 1;
+  if (s.run) {
+    const r = s.run,
+      i = at(s, p),
+      c = center(i);
+    speed =
+      (p.role === 1 ? 0.82 : 1) *
+      (p.perks?.includes(0) ? 1.3 : 1) *
+      (p.fast > s.time || r.feast > s.time ? 1.55 : 1) *
+      (p.battery === 0 ? 0.35 : 1);
+    if (!p.path?.length) {
+      const h = r.haz.find((h) => h.i === i);
+      if (h?.k === 1) {
+        dx += c.x <= 0 ? -0.65 : 0.65;
+        if (Math.abs(p.x - c.x) > 53) dx = dx * 0.8;
+      }
+      if (h?.k === 3 || r.zone === 5) {
+        if (dx || dy) {
+          p.glide = s.time + (r.zone === 5 ? 0.45 : 0.23);
+          p.gx = dx;
+          p.gy = dy;
+        } else if (p.glide > s.time) {
+          dx = p.gx;
+          dy = p.gy;
+        }
+      }
+    }
+  }
   const len = Math.hypot(dx, dy);
   p.walking = len > 0;
   if (!len) return;
   if (dx) p.face = Math.sign(dx);
-  let distance = Math.min(p.path?.length ? len : Infinity, dt * 148);
+  let distance = Math.min(p.path?.length ? len : Infinity, dt * 148 * speed);
   while (distance > 0) {
     const step = Math.min(distance, 3);
     const x = p.x + (step * dx) / len,

@@ -15,6 +15,16 @@ import {
   scenarios,
 } from "./routes.js";
 import { stations, at, move as walk } from "./walk.js";
+import {
+  startRun,
+  order,
+  decision,
+  stepRun,
+  enter,
+  fitsModule,
+  install,
+} from "./expedition.js";
+import { modules } from "./catalog.js";
 export const parts = ["Turbine", "Panzerung", "Doppellaser", "Kondensator"];
 export const bonus = [
   "+15 Kurspunkte pro Steueraufgabe",
@@ -22,7 +32,10 @@ export const bonus = [
   "+1 Ziel pro Salve und +1 Salve pro Ladung",
   "+10 Schild pro Ladung, +5 alle 10 s",
 ];
+parts.push(...modules.map((m) => m[0]));
+bonus.push(...modules.map((m) => m[2]));
 export const fresh = () => ({
+  run: null,
   ...chart(),
   ...economy(),
   phase: "lobby",
@@ -50,6 +63,7 @@ export const fresh = () => ({
   turn: 0,
 });
 export function extendVoyage(s) {
+  if (s.run) return;
   if (s.map.length >= sectors || ["win", "lost"].includes(s.phase)) return;
   s.map.push(...chart().map.slice(s.map.length));
   s.markets.push(...economy().markets.slice(s.markets.length));
@@ -68,6 +82,17 @@ export function act(s, id, a) {
       for (const p of Object.values(crew))
         Object.assign(p, {
           xp: 0,
+          perks: [],
+          life: undefined,
+          part: false,
+          cool: 0,
+          warp: 0,
+          nav: 0,
+          fast: 0,
+          use: 0,
+          battery: 100,
+          carrier: null,
+          down: 0,
           x: undefined,
           y: undefined,
           job: null,
@@ -83,6 +108,11 @@ export function act(s, id, a) {
       return;
     }
     if (a.type === "start" && s.phase === "lobby") {
+      // Existing in-flight saves have no run object and retain their original rules.
+      if (a.expedition) {
+        startRun(s, a);
+        return;
+      }
       s.phase = "flight";
       s.turn++;
       return;
@@ -90,6 +120,12 @@ export function act(s, id, a) {
   }
   if (a.turn !== s.turn) return;
   const player = s.crew[id];
+  if (s.run && a.type === "op") {
+    order(s, id, a);
+    return;
+  }
+  if (s.run && (player?.life === 0 || (a.type === "solve" && !player?.bot)))
+    return;
   if (a.type === "maintain") {
     if (
       s.phase === "flight" &&
@@ -129,19 +165,25 @@ export function act(s, id, a) {
     a.station === scenarios[s.event.type][4] &&
     !s.broken.includes(stations[a.station])
   ) {
+    const jump = s.event.type === 4;
     resolve(s, true);
+    if (jump && s.run) s.dist = Math.min(99, s.dist + 35);
     reward(s, player, -1);
     s.credits += 15;
     return;
   }
   if (
     s.phase === "dock" &&
-    a.type === "build" &&
-    slots(s).includes(a.slot) &&
-    s.offers.includes(a.part)
+    ((s.run && a.type === "skip") ||
+      (a.type === "build" &&
+        slots(s).includes(a.slot) &&
+        s.offers.includes(a.part) &&
+        (!s.run || fitsModule(s, a.slot, a.part))))
   ) {
-    s.mods.push({ type: a.part, slot: a.slot });
-    if (a.part === 1) s.hp = Math.min(100 + power(s, 1) * 25, s.hp + 55);
+    if (a.type === "build") {
+      install(s, a.slot, a.part);
+      if (a.part === 1) s.hp = Math.min(100 + power(s, 1) * 25, s.hp + 55);
+    }
     const start = departure(s);
     Object.assign(s, {
       ...start,
@@ -160,6 +202,10 @@ export function act(s, id, a) {
       outcome: null,
       rocks: [],
     });
+    if (s.run) {
+      if (a.part === 11 && a.type === "build") resizeTeam(s, 1);
+      enter(s);
+    }
     return;
   }
   if (
@@ -222,8 +268,22 @@ export function tick(s, dt) {
   extendVoyage(s);
   prepare(s);
   Object.values(s.crew).forEach((p, i) => walk(s, p, i, dt));
+  if (s.phase === "decision") {
+    decision(s, dt);
+    return;
+  }
   if (s.phase !== "flight") return;
   s.time += dt;
+  if (s.run) {
+    incident(s);
+    if (s.phase === "lost" && s.run.relic.includes(8) && s.run.mode !== 4)
+      s.phase = "flight";
+    if (s.phase !== "flight") return;
+    serviceTick(s);
+    helpers(s, act);
+    stepRun(s, dt);
+    return;
+  }
   s.rechargeAt ??= s.time + 10;
   if (s.time >= s.rechargeAt) {
     s.rechargeAt = s.time + 10;

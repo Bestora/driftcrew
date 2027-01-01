@@ -1,4 +1,11 @@
+import { modules } from "./catalog.js";
 const en = {
+  ...Object.fromEntries(
+    modules.flatMap(([a, b, c, d]) => [
+      [a, b],
+      [c, d],
+    ]),
+  ),
   Kapitän: "Captain",
   "VERBINDE …": "CONNECTING …",
   VERBUNDEN: "CONNECTED",

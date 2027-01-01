@@ -7,6 +7,7 @@ const team = [
   ["Nova", 2, 1, 2],
   ["Miso", 0, 4, 3],
   ["Klee", 3, 2, 5],
+  ["Orbit", 5, 3, 2],
 ];
 export function bots(s) {
   return Object.entries(s.crew).filter(([, p]) => p.bot);
@@ -14,7 +15,14 @@ export function bots(s) {
 export function resizeTeam(s, delta) {
   const n = bots(s).length;
   if (delta === -1 && n) delete s.crew["npc" + (n - 1)];
-  if (delta !== 1 || n >= team.length || Object.keys(s.crew).length >= 8)
+  if (
+    delta !== 1 ||
+    n >=
+      (s.mods.some((m) => m.type === 11 && !s.broken.includes(m.slot))
+        ? 5
+        : 4) ||
+    Object.keys(s.crew).length >= 8
+  )
     return;
   const [name, role, skin, gear] = team[n];
   s.crew["npc" + n] = { name, role, skin, gear, bot: true, xp: 0, station: 2 };
@@ -36,6 +44,12 @@ export function needs(s) {
     add(s.service.slot, "maintain", s.time >= s.service.until ? 102 : 62);
   if (trouble >= 0)
     add(trouble, "event", s.event.until - s.time < 8 ? 125 : 89);
+  if (s.run) {
+    if (s.run.targets.length || s.run.boss?.hp > 0) add(6, "gun", 92);
+    for (const h of s.run.haz) add(h.i, "clear", 100);
+    if (s.shield < 20) add(7, "solve", 66);
+    return jobs;
+  }
   if (s.rocks.length && !s.ammo)
     add(6, "solve", s.rocks[0] - s.time < 5 ? 120 : 95);
   if (s.thrust + s.dist < 99.99 && s.thrust < 9)
@@ -70,6 +84,7 @@ export function helpers(s, act) {
     taken.add(job.slot);
   }
   for (const [id, p] of team) {
+    if (p.life === 0) continue;
     if (p.target == null) {
       const score = (j) =>
         j.urgency +
@@ -96,7 +111,11 @@ export function helpers(s, act) {
           : p.station === 1
             ? 1.8
             : 2.55;
-    p.progress = Math.min(1, (s.time - p.started) / duration);
+    p.progress = Math.min(
+      1,
+      ((s.time - p.started) / duration) *
+        (s.run?.relic.includes(9) && s.credits ? 2 : 1),
+    );
     if (p.progress < 1) continue;
     const a = {
       type: p.job,
@@ -105,6 +124,16 @@ export function helpers(s, act) {
       turn: s.turn,
       seq: p.job === "maintain" ? s.service?.seq : s.tasks[p.station],
     };
+    if (p.job === "clear") {
+      p.part = true;
+      Object.assign(a, { type: "op", op: "fix", v: 0 });
+    }
+    if (p.job === "gun")
+      Object.assign(a, {
+        type: "op",
+        op: "fire",
+        v: s.run.targets[0]?.lane ?? s.run.boss?.lane,
+      });
     if (allowed(s, p, a)) act(s, id, a);
     p.target = null;
     p.job = null;

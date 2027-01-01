@@ -18,7 +18,7 @@ export function slots(s) {
 export function links(s, slot) {
   return rooms(s).filter((i) => adjacent(slot, i) && !offline(s, i));
 }
-export const affinity = [2, 12, 6, 8];
+export const affinity = [2, 12, 6, 8, 2, 12, 6, 12, 8, 12, 8, 12, 2, 8, 2, 6];
 export function supply(s, slot, type) {
   const result = { thrust: 0, ammo: 0, boost: 0, spares: 0, shield: 0 };
   for (const i of links(s, slot)) {
@@ -61,7 +61,12 @@ export const offline = (s, slot) =>
   s.broken.includes(slot) ||
   (s.service?.slot === slot && s.time >= s.service.until);
 export const power = (s, type) =>
-  s.mods.filter((m) => m.type === type && !offline(s, m.slot)).length;
+  s.mods.filter(
+    (m) =>
+      m.type === type &&
+      !offline(s, m.slot) &&
+      !m.extra?.some((i) => offline(s, i)),
+  ).length;
 export const hullLimit = (s) => 100 + 25 * power(s, 1);
 export function clearService(s) {
   s.lastService = s.service.slot;
@@ -84,7 +89,7 @@ export function serviceTick(s) {
         (m) => m.slot !== s.lastService || s.mods.length === 1,
       );
       const m = choices[Math.floor(Math.random() * choices.length)];
-      const games = upkeepGames[m.type];
+      const games = upkeepGames[m.type % 4];
       s.service = {
         slot: m.slot,
         seq: s.time,

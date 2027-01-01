@@ -1,0 +1,219 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { fresh, act, tick, slots } from "./public/game.js";
+import {
+  capacity,
+  enter,
+  fitsModule,
+  install,
+  valid,
+} from "./public/expedition.js";
+import { center, rooms, route } from "./public/walk.js";
+import { reachable } from "./public/routes.js";
+const send = (s, type, data = {}, id = "host") =>
+  act(s, id, { type, turn: s.turn, ...data });
+const op = (s, op, v = 0, delta = 0, id = "host") =>
+  send(s, "op", { op, v, delta }, id);
+function launch(mode = 1, ship = 1) {
+  const s = fresh();
+  s.crew.host = { name: "Pilot", role: 0 };
+  send(s, "start", { expedition: true, mode, ship });
+  return s;
+}
+test("Shared grid, physical stations and aiming", () => {
+  const s = launch(),
+    r = s.run;
+  op(s, "grid", 2, 1);
+  assert.equal(r.grid[2], 2);
+  op(s, "grid", 1, -1);
+  op(s, "grid", 2, 1);
+  assert.equal(r.grid[2], 3);
+  op(s, "lane", 4);
+  assert.equal(r.lane, 4);
+  r.targets = [{ lane: 4, x: 0.8, hp: 1 }];
+  op(s, "fire", 4);
+  assert.equal(r.targets.length, 1);
+  Object.assign(s.crew.host, center(6));
+  op(s, "fire", 4);
+  assert.equal(r.kills, 1);
+  op(s, "door", 7);
+  assert.equal(route(s, 8, 6).length, 0);
+  op(s, "door", 7);
+  assert.equal(route(s, 8, 6).length, 3);
+});
+test("Reactor occupies corner, one disabled cell cuts power, sell clears footprint", () => {
+  const s = launch(1, 0);
+  assert(fitsModule(s, 1, 4));
+  install(s, 1, 4);
+  assert.equal(rooms(s).length, 8);
+  assert.equal(capacity(s), 14);
+  s.broken.push(5);
+  assert.equal(capacity(s), 10);
+  s.phase = "dock";
+  op(s, "sell", 0);
+  assert.equal(rooms(s).length, 5);
+  assert(!s.broken.includes(5));
+});
+test("Parts, leaks, venting and injuries", () => {
+  const s = launch(),
+    p = s.crew.host;
+  s.run.haz = [{ i: 8, k: 1, age: 0 }];
+  op(s, "fix");
+  assert.equal(s.run.haz.length, 1);
+  Object.assign(p, center(12));
+  op(s, "part");
+  Object.assign(p, center(8));
+  op(s, "fix");
+  assert.equal(s.run.haz.length, 0);
+  install(s, 9, 15);
+  s.run.haz.push({ i: 8, k: 0, age: 0 });
+  op(s, "vent", 8);
+  assert.equal(p.life, 45);
+  assert.equal(s.run.haz.length, 0);
+});
+test("Story votes are per owner, tied votes resolve, egg hatches after three jumps", () => {
+  const s = launch(),
+    r = s.run;
+  s.crew.other = { role: 3 };
+  s.level = 2;
+  s.path = [1, 0];
+  r.zones[1][0] = 1;
+  enter(s);
+  op(s, "vote", 0);
+  op(s, "vote", 0);
+  assert.equal(s.phase, "decision");
+  op(s, "vote", 1, 0, "other");
+  assert.equal(r.egg, 5);
+  r.research = true;
+  s.level = 5;
+  r.zones[4][0] = 1;
+  enter(s);
+  assert.equal(r.pet, true);
+  assert.equal(r.egg, 0);
+});
+test("Daily chart repeats, cooldown and perk selection are host authoritative", () => {
+  const s = launch(5),
+    other = launch(5);
+  assert.deepEqual(s.run.zones, other.run.zones);
+  assert.deepEqual(s.map, other.map);
+  const p = s.crew.host;
+  op(s, "perk", 0);
+  assert(!p.perks);
+  p.xp = 4;
+  op(s, "perk", 0);
+  op(s, "perk", 1);
+  assert.deepEqual(p.perks, [0]);
+  op(s, "ability");
+  s.time = 3;
+  op(s, "ability");
+  assert.equal(p.cool, 40);
+});
+test("Rewind restores combat once, backup reactor fails in hardcore", () => {
+  const s = launch();
+  s.run.relic = [6, 8];
+  for (let i = 0; i < 22; i++) tick(s, 0.5);
+  s.hp = 10;
+  op(s, "rewind");
+  assert.equal(s.hp, 100);
+  s.hp = 0;
+  tick(s, 0.1);
+  assert.equal(s.hp, 35);
+  const h = launch(4);
+  h.run.relic = [8];
+  h.hp = 0;
+  tick(h, 0.1);
+  assert.equal(h.phase, "lost");
+});
+test("All voyage lengths, boss gates, choice queues and reachable forks survive serialisation", () => {
+  for (let mode = 0; mode < 7; mode++) {
+    let s = launch(mode),
+      loops = 0;
+    const length = s.run.length || 24;
+    while (++loops < 300 && s.phase !== "win" && s.run.completed < length) {
+      const r = s.run;
+      if (s.phase === "decision")
+        op(
+          s,
+          "vote",
+          r.choice.options.find((i) => valid(s, i)),
+        );
+      else if (s.phase === "flight") {
+        if (r.boss) {
+          s.dist = 99.99;
+          tick(s, 0.5);
+          assert.equal(s.phase, "flight");
+          Object.assign(s.crew.host, center(6));
+          r.boss.hp = 1;
+          op(s, "fire", r.boss.lane);
+          assert(r.boss.hp <= 0);
+        }
+        s.dist = 99.99;
+        tick(s, 0.5);
+      } else if (s.phase === "map")
+        send(s, "route", { col: [0, 1, 2].find((i) => reachable(s, i)) });
+      else if (s.phase === "dock") {
+        const part = s.offers[0],
+          slot = slots(s).find((i) => fitsModule(s, i, part));
+        if (slot == null) send(s, "skip");
+        else send(s, "build", { part, slot });
+      } else assert.fail(s.phase);
+      s = JSON.parse(JSON.stringify(s));
+    }
+    assert.equal(s.run.completed, length);
+    if (mode !== 3) {
+      while (s.phase === "decision") tick(s, 31);
+      assert.equal(s.phase, "win");
+    } else assert.notEqual(s.phase, "win");
+  }
+});
+test("NPCs sustain a sector while real time advances", () => {
+  const s = launch(1, 0);
+  for (let i = 0; i < 3; i++) send(s, "team", { delta: 1 });
+  for (let i = 0; i < 2500 && s.phase === "flight"; i++) tick(s, 0.1);
+  assert.equal(s.phase, "map");
+  assert(s.hp > 0);
+});
+test("A full crew, maximum footprint and active threats stay within the relay packet budget", () => {
+  const s = launch(1, 0);
+  for (let i = 0; i < 7; i++)
+    s.crew["a".repeat(35) + i] = {
+      name: "宇".repeat(16),
+      role: 4,
+      life: 100,
+      perks: [1, 2, 3, 4],
+      moveId: 12345678,
+      phoneTask: { key: "12:1234:repair", until: Date.now() },
+      seen: Date.now(),
+      phone: Date.now(),
+    };
+  for (let i = 0; i < 10; i++) install(s, slots(s)[0], 5 + (i % 8));
+  for (let i = 0; i < 50; i++) tick(s, 0.1);
+  s.run.targets = Array.from({ length: 7 }, (_, lane) => ({
+    lane,
+    x: 0.45,
+    kind: 1,
+    hp: 3,
+  }));
+  assert(Buffer.byteLength(JSON.stringify({ state: s })) < 16384);
+});
+test("All boss abilities activate, the secret encounter requires both story flags", () => {
+  for (let kind = 0; kind <= 5; kind++) {
+    const s = launch(),
+      r = s.run;
+    s.level = 10;
+    r.pass = r.research = true;
+    r.zones[9][1] = 1;
+    enter(s);
+    assert.equal(r.boss.kind, 5);
+    r.boss.kind = kind;
+    r.boss.next = 0;
+    r.boss.hp = r.boss.max / 2;
+    install(s, 1, 7);
+    for (let i = 0; i < 12; i++) tick(s, 0.5);
+    assert(r.boss.next > 5);
+    assert(s.hp > 0);
+    if (kind === 0) assert.equal(r.stolen, 1);
+    if (kind === 3) assert(r.swallowed);
+    if (kind === 5) assert(r.grid.includes(0));
+  }
+});

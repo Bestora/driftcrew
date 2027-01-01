@@ -298,8 +298,43 @@ export function deck(canvas, s, id, name, t, hints) {
       }
     }
     if (!stations.includes(i)) {
-      const m = s.mods.find((m) => m.slot === i);
-      text(["»", "✚", "◎", "ϟ"][m.type], 0, 12, 23, col);
+      const m = s.mods.find((m) => m.slot === i || m.extra?.includes(i));
+      text(
+        [
+          "»",
+          "✚",
+          "◎",
+          "ϟ",
+          "⚛",
+          "✚",
+          "◈",
+          "♧",
+          "⇄",
+          "♻",
+          "⚗",
+          "☾",
+          "▣",
+          "◌",
+          "✹",
+          "⇥",
+        ][m.type],
+        0,
+        12,
+        23,
+        col,
+      );
+    }
+    if (s.run?.doors.includes(i)) text("▥", 40, 18, 22, "#ff9944");
+    const danger = s.run?.haz.find((h) => h.i === i);
+    if (danger) {
+      glow(-33, 0, 45, "#ff4829");
+      text(
+        ["🔥", "⊗", "👾", "❄", "ϟ"][danger.k],
+        -34,
+        6 + Math.sin(t / 110) * 3,
+        22,
+        "#ffd876",
+      );
     }
     if (alarm) {
       glow(0, 0, 64, "#ff4321");
@@ -440,6 +475,11 @@ function sprite(c, p, col, mine, t, box, panel, text) {
     box(-2, -31, 5, 2, "#ffeb82");
     box(0, -29, 1, 1, "#ffeb82");
   }
+  if (p.life === 0) c.rotate(Math.PI / 2);
+  if (p.part) text("⚙", 15, 0, 14, "#fece54");
+  if (p.gear === 6) text("⬭", 0, -24, 18, "#ffe861");
+  if (p.skin === 5)
+    for (let j of [-1, 1]) box(j * 7 - 2, -25, 4, 12, "#96ed85");
   if (p.name)
     text(p.name.slice(0, 12), 0, mine ? -36 : -30, 9, mine ? "#ffeb82" : white);
   c.scale(p.face || 1, 1);

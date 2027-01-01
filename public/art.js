@@ -11,6 +11,8 @@ export function draw(s, t) {
   skyFrame(s, t);
   const el = document.querySelector("#ship");
   if (!el) return;
+  const model = s.run?.ship ?? Number(localStorage.ship || 0);
+  const orange = ["#fa6c3e", "#ff556f", "#54dfd6", "#ffbc49", "#b69aff"][model];
   const c = el.getContext("2d");
   c.clearRect(0, 0, 320, 154);
   c.save();
@@ -127,14 +129,57 @@ export function draw(s, t) {
   box(40, 11, 14, 2, rust);
   hull(-28, 18, 51, 17, orange, rust);
   for (let j = 0; j < 5; j++) box(-19 + 7 * j, 22, 4, 5, ink);
+  if (model === 1)
+    for (const y of [-31, 28]) {
+      hull(-8, y - 5, 85, 11, steel, ink);
+      box(76, y - 3, 6, 6, orange);
+    }
+  if (model === 2) {
+    box(0, -50, 3, 28, ice);
+    plate(-12, -54, 28, 10, orange);
+    box(0, -59, 3, 5, yellow);
+  }
+  if (model === 3)
+    for (const y of [-49, 25])
+      for (const x of [-55, -25, 5]) hull(x, y, 30, 25, orange, rust);
+  if (model === 4)
+    for (let i = 0; i < 32; i++)
+      box(
+        100 * Math.sin(i + t / 3500),
+        58 * Math.cos(i + t / 3500),
+        3,
+        3,
+        orange,
+      );
   for (const m of s.mods) {
     const x = ((m.slot % 5) - 2) * 32,
       y = (Math.floor(m.slot / 5) - 1) * 39;
     hull(x - 14, y - 14, 28, 28, white, steel);
     plate(x - 10, y - 10, 20, 19, ink);
-    c.fillStyle = [yellow, orange, blue, "#a98aff"][m.type];
+    c.fillStyle = [yellow, orange, blue, "#a98aff"][m.type % 4];
     c.font = "bold 14px monospace";
-    c.fillText(["»", "+", "X", "O"][m.type], x - 5, y + 5);
+    c.fillText(
+      [
+        "»",
+        "+",
+        "X",
+        "O",
+        "⚛",
+        "✚",
+        "◈",
+        "♧",
+        "⇄",
+        "♻",
+        "⚗",
+        "☾",
+        "▣",
+        "◌",
+        "✹",
+        "⇥",
+      ][m.type],
+      x - 5,
+      y + 5,
+    );
   }
   for (const i of s.broken) {
     let x = ((i % 5) - 2) * 32,

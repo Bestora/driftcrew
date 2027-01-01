@@ -13,6 +13,23 @@ import { bots, needs, resizeTeam } from "./crew.js";
 import { training } from "./training.js";
 import { audioToggle, audioFrame } from "./sound.js";
 import { deck, avatar } from "./deck.js";
+import {
+  setup,
+  config,
+  lock,
+  record,
+  report,
+  refit,
+  vote,
+  zoneTitle,
+  preview,
+  danger,
+  panelRun,
+  radar,
+  switchTab,
+} from "./bridge.js";
+import { fitsModule, total } from "./expedition.js";
+import { cost } from "./trade.js";
 import { roles, skins, gear, rank, market, goods } from "./trade.js";
 import {
   distance,
@@ -149,7 +166,17 @@ function receive(m) {
       if (!m.action.type) reportTask(s, p, m.action.working, true, Date.now());
       if (m.action.type === "go") input(s, p, m.action);
       if (
-        ["solve", "repair", "event", "maintain"].includes(m.action.type) &&
+        [
+          "op",
+          "solve",
+          "repair",
+          "event",
+          "maintain",
+          "buy",
+          "route",
+          "build",
+          "skip",
+        ].includes(m.action.type) &&
         allowed(s, p, m.action)
       )
         act(s, owner, m.action);
@@ -273,7 +300,13 @@ setInterval(() => {
       Object.values(s.crew).some((p) => p.walking || p.path?.length);
     if (
       now - pub >=
-      (moving ? (window.dev ? 50 : 110) : window.dev ? 105 : 350)
+      (moving || (s.run && s.phase === "flight")
+        ? window.dev
+          ? 50
+          : 110
+        : window.dev
+          ? 105
+          : 350)
     ) {
       s.stamp = Date.now();
       reportTask(s, s.crew.host, currentTask, false, s.stamp);
@@ -315,7 +348,8 @@ setInterval(() => {
 const btn = (a, t, cl = "") =>
   '<button class="' + cl + '" data-a="' + a + '">' + t + "</button>";
 const partName = (x) =>
-  labels[base.indexOf(x)] || tr(parts[s.mods.find((m) => m.slot === x)?.type]);
+  labels[base.indexOf(x)] ||
+  tr(parts[s.mods.find((m) => m.slot === x || m.extra?.includes(x))?.type]);
 function teamControls() {
   if (!host) return "";
   const n = bots(s).length;
@@ -331,7 +365,10 @@ function teamControls() {
     '</b><button aria-label="' +
     txt("NPC hinzufügen", "Add NPC") +
     '" data-a="more" ' +
-    (n >= 4 || Object.keys(s.crew).length === 8 ? "disabled" : "") +
+    (n >= (s.mods.some((m) => m.type === 11 && !offline(s, m.slot)) ? 5 : 4) ||
+    Object.keys(s.crew).length === 8
+      ? "disabled"
+      : "") +
     ">+</button></div>"
   );
 }
@@ -372,9 +409,9 @@ function scene() {
     '<section class="scene"><div class="eyebrow">' +
     tr("SEKTOR") +
     " " +
-    String(s.level).padStart(2, "0") +
+    String(s.run ? total(s) : s.level).padStart(2, "0") +
     " / " +
-    s.map.length +
+    (s.run ? s.run.length || "∞" : s.map.length) +
     "</div><h1>" +
     [
       tr("Glutgürtel"),
@@ -395,7 +432,10 @@ function scene() {
           .map((_, i) => "<b>" + String(i + 1).padStart(2, "0") + "</b>")
           .join("") +
         "</div><p>" +
-        tr("Durchquert zehn Sektoren und baut euer Schiff aus.") +
+        txt(
+          "Steuert das Schiff gemeinsam und baut es unterwegs aus.",
+          "Fly together and expand your ship along the way.",
+        ) +
         "</p>"
       : '<div class="hud">' +
         [tr("Hülle"), tr("Schild"), tr("Kurs")]
@@ -448,13 +488,27 @@ function blueprint() {
   }).join("");
   const intro =
     '<p class="spec">' +
-    tr(bonus[part]) +
+    (s.run && part === 0
+      ? txt("20 % mehr Geschwindigkeit", "20% faster")
+      : s.run && part === 2
+        ? txt("Außenkante · +1 Laserschaden", "Outer edge · +1 laser damage")
+        : tr(bonus[part])) +
     "<br><b>★ " +
     partName(affinity[part]) +
     txt(" nebenan · doppelter Startbonus", " next door · double launch bonus") +
     '</b></p><div class="dock">' +
     grid +
     "</div>";
+  if (s.run && slot != null && !fitsModule(s, slot, part))
+    return (
+      intro +
+      "<p>" +
+      txt(
+        "Passt hier nicht. Laser außen, Reaktor in freie 2×2-Ecke, Abfangjäger bis sechs Felder.",
+        "Does not fit. Laser on outer edge, reactor in free 2×2 corner, interceptor up to six cells.",
+      ) +
+      "</p>"
+    );
   if (slot == null)
     return (
       intro +
@@ -468,7 +522,11 @@ function blueprint() {
   const gain = supply(s, slot, part);
   const start = departure({ ...s, mods: [...s.mods, { slot, type: part }] });
   const effects = [
-    [gain.thrust, txt("Kurs", "Course"), "%"],
+    [
+      s.run ? gain.thrust * 0.4 : gain.thrust,
+      s.run ? "Boost" : txt("Kurs", "Course"),
+      s.run ? "s" : "%",
+    ],
     [gain.ammo, txt("Salven", "Volleys"), ""],
     [gain.boost, "Boost", "s"],
     [gain.spares, txt("Reparatur", "Repairs"), ""],
@@ -483,17 +541,15 @@ function blueprint() {
     "</b><br>" +
     txt("Startwerte", "Launch") +
     " · " +
-    txt("Kurs", "Course") +
-    " " +
-    start.thrust +
-    "% · Laser " +
+    (s.run ? "" : txt("Kurs", "Course") + " " + start.thrust + "% · ") +
+    "Laser " +
     start.ammo +
     "/4 · " +
     tr("Schild") +
     " " +
     start.shield +
     "/60 · Boost " +
-    Math.ceil(start.boost) +
+    Math.ceil(start.boost + (s.run ? Math.min(20, start.thrust * 0.4) : 0)) +
     "s · " +
     txt("Reserve", "Spares") +
     " " +
@@ -507,7 +563,8 @@ function blueprint() {
   );
 }
 function cockpit() {
-  if (pad && s.phase !== "flight")
+  if (s.phase === "decision") return vote(s, pad ? owner : id);
+  if (pad && s.phase !== "flight" && !s.run)
     return (
       "<h2>" +
       esc(s.crew[owner]?.name || "…") +
@@ -526,6 +583,7 @@ function cockpit() {
       invite() +
       btn("train", txt("Training", "Practice"), "train") +
       "</div>" +
+      setup(host) +
       (!(host && tv) ? wardrobe() : "") +
       teamControls() +
       roster() +
@@ -553,7 +611,8 @@ function cockpit() {
         .map((i) => btn("part" + i, tr(parts[i]), i === part ? "active" : ""))
         .join("") +
       "</div>" +
-      blueprint()
+      blueprint() +
+      (s.run ? refit(s, selectedSlot, partName) : "")
     );
   }
   if (s.phase !== "flight")
@@ -565,6 +624,12 @@ function cockpit() {
         lost: tr("Schiff verloren"),
       }[s.phase] +
       "</h2>" +
+      (s.run
+        ? report(s) +
+          (host && s.phase === "pause" && s.run.mode !== 4
+            ? btn("store", txt("Flug speichern", "Save flight"), "wide")
+            : "")
+        : "") +
       teamControls() +
       roster() +
       (host
@@ -626,6 +691,7 @@ function render() {
     signature = "";
     return;
   }
+  if (s.run) record(s);
   document.body.dataset.phase = s.phase;
   if (s.phase !== "lobby") $("#sim")?.close();
   document.body.classList.toggle("flight", s.phase === "flight");
@@ -639,6 +705,11 @@ function render() {
 
   const sig = JSON.stringify([
     s.phase,
+    s.turn,
+    s.run?.choice?.votes,
+    s.mods,
+    s.run?.goods,
+    config(),
     s.level,
     Object.entries(s.crew).map(([k, p]) => [
       k,
@@ -662,7 +733,7 @@ function render() {
   if (signature !== sig) {
     signature = sig;
     ui.innerHTML =
-      (s.phase === "map" && !pad ? starMap() : scene()) +
+      (s.phase === "map" && (!pad || s.run) ? starMap() : scene()) +
       '<section class="card">' +
       cockpit() +
       "</section>" +
@@ -674,6 +745,7 @@ function render() {
           (host ? btn("abort", tr("Zur Lobby")) : "") +
           "</footer>");
   }
+  if ($("#clock")) $("#clock").textContent = Math.ceil(s.run.choice.left) + "s";
   if ($("#warning")) {
     [s.hp, s.shield, s.dist].forEach((v, i) => {
       $("#val" + i).textContent =
@@ -703,6 +775,7 @@ function render() {
 }
 function animate(t) {
   if (s) draw(s, t);
+  if (s?.run && $("#radar")) radar($("#radar"), s, s.crew[pad ? owner : id], t);
   if ($("#deck"))
     deck(
       $("#deck"),
@@ -733,6 +806,41 @@ function toast(msg) {
   timeout = setTimeout(() => ($("#toast").textContent = ""), 1800);
 }
 function handle(a) {
+  if (a === "store" && host && s.phase === "pause" && s.run?.mode !== 4) {
+    localStorage.driftSave = JSON.stringify(s);
+    return toast(txt("Flug gespeichert", "Flight saved"));
+  }
+  if (a === "resume" && host && s.phase === "lobby" && localStorage.driftSave) {
+    const past = JSON.parse(localStorage.driftSave);
+    for (const [key, p] of Object.entries(past.crew))
+      if (!p.bot && !s.crew[key]) delete past.crew[key];
+    for (const [key, p] of Object.entries(s.crew))
+      if (!p.bot)
+        past.crew[key] = {
+          ...p,
+          ...past.crew[key],
+          name: p.name,
+          seen: p.seen,
+          role: p.role,
+          skin: p.skin,
+          gear: p.gear,
+        };
+    while (Object.keys(past.crew).length > 8) resizeTeam(past, -1);
+    past.turn = Math.max(s.turn, past.turn) + 1;
+    s = past;
+    save();
+    return render();
+  }
+  if (a.startsWith("tab.")) {
+    switchTab(+a.slice(4));
+    if ($("#ops")) $("#ops").scrollTop = 0;
+    return render();
+  }
+  if (a.startsWith("op.")) {
+    const [, op, v, to] = a.split(".");
+    return action("op", { op, v: +v, to: +to, delta: +to });
+  }
+  if (a === "skip") return action("skip");
   if (a === "train") return training();
   let n = Number(a.slice(-1));
   if (a === "more" || a === "fewer")
@@ -812,8 +920,12 @@ function handle(a) {
     }
   }
   if (a === "abort" && confirm(tr("Flug für alle beenden?"))) action("reset");
-  if (["pause", "start", "reset"].includes(a)) action(a);
-  if (a.startsWith("part")) part = n;
+  if (a === "start") {
+    switchTab(0);
+    return action("start", config());
+  }
+  if (["pause", "reset"].includes(a)) action(a);
+  if (a.startsWith("part")) part = +a.slice(4);
   if (a.startsWith("slot")) {
     selectedSlot = Number(a.slice(4));
     requestAnimationFrame(() =>
@@ -836,6 +948,18 @@ ui.onsubmit = (e) => {
   }
 };
 document.onclick = (e) => {
+  if (e.target.id === "radar" && s.run) {
+    const box = e.target.getBoundingClientRect(),
+      room = at(s, s.crew[pad ? owner : id]);
+    if (room !== 8 && room !== 6)
+      return toast(
+        txt("Erst zur Steuerung oder zum Laser", "Go to helm or laser first"),
+      );
+    return action("op", {
+      op: room === 8 ? "lane" : "fire",
+      v: Math.floor((5 * (e.clientY - box.top)) / box.height),
+    });
+  }
   const route = e.target.closest("[data-route]")?.dataset.route;
   if (route !== undefined) return handle("route" + route);
   let a = e.target.closest("button")?.dataset.a;
@@ -893,8 +1017,10 @@ function wardrobe() {
           i +
           '" ' +
           (i === outfit()[key] ? "selected" : "") +
+          lock(key, i) +
           ">" +
           pick(v) +
+          (lock(key, i) ? " 🔒" : "") +
           "</option>",
       )
       .join("") +
@@ -912,12 +1038,7 @@ function wardrobe() {
       )
       .join("") +
     '<span class="trait">✦ ' +
-    [
-      txt("Mehr Schub", "More thrust"),
-      txt("Bessere Reparaturen", "Better repairs"),
-      txt("Credits pro Abschuss", "Credits per shot"),
-      txt("Mehr Schild", "Extra shield"),
-    ][outfit().role] +
+    roles[outfit().role][2 + lang] +
     "</span></div></div>"
   );
 }
@@ -943,7 +1064,7 @@ function shop() {
     s.credits +
     ' CR</small><div class="stock">' +
     s.stock
-      .map((i) => btn("buy" + i, pick(goods[i]) + " · " + goods[i][2] + " CR"))
+      .map((i) => btn("buy" + i, pick(goods[i]) + " · " + cost(s, i) + " CR"))
       .join("") +
     "</div>"
   );
@@ -958,9 +1079,9 @@ function destinations() {
       ? txt("Weiterflug", "Onward")
       : txt("Route wählen", "Choose route")) +
     " · " +
-    (s.level + 1) +
+    (s.run ? total(s) + 1 : s.level + 1) +
     "/" +
-    s.map.length +
+    (s.run ? s.run.length || "∞" : s.map.length) +
     "</h2>" +
     s.map[s.level]
       .map((type, i) => {
@@ -969,7 +1090,8 @@ function destinations() {
         return reachable(s, i)
           ? btn(
               "route" + i,
-              '<b style="color:' +
+              (s.run ? preview(s, s.level, i) : "") +
+                '<b style="color:' +
                 v[5] +
                 '">' +
                 v[6] +
@@ -977,7 +1099,9 @@ function destinations() {
                 pick(v) +
                 "</b><br>" +
                 v[2 + lang] +
-                (next ? "<br>50% · " + next[6] + " " + pick(next) : "") +
+                (next && !s.run
+                  ? "<br>50% · " + next[6] + " " + pick(next)
+                  : "") +
                 "<br>" +
                 ["", "◇ ", "✦ "][s.markets[s.level][i]] +
                 marketName(s.markets[s.level][i]),
@@ -1003,6 +1127,7 @@ function destinations() {
   );
 }
 function starMap() {
+  const count = Math.min(s.map.length, s.run?.length || 10);
   const graph = routeGraph(s),
     here = s.level - 1;
   const possible = future(graph, here, s.path[here]);
@@ -1014,12 +1139,12 @@ function starMap() {
       .map((lane, i) => (branches[i][row].has(col) ? "via" + lane : ""))
       .join(" ");
   const x = (col) => 50 + col * 100,
-    y = (row) => (s.map.length - 1 - row) * 60 + 30;
+    y = (row) => (count - 1 - row) * 60 + 30;
   const lines = [],
     nodes = [];
-  for (let row = 0; row < s.map.length; row++) {
+  for (let row = 0; row < count; row++) {
     const cy = y(row);
-    const gridRow = s.map.length - row;
+    const gridRow = count - row;
     nodes.push(
       `<span class="sectorNo" style="grid-area:${gridRow}/1;color:${row === here ? "#ffab69" : row === s.level ? "#78ffde" : "#a8b7d4"}">${String(row + 1).padStart(2, "0")}</span>`,
     );
@@ -1038,7 +1163,7 @@ function starMap() {
           : available
             ? "ahead"
             : "locked";
-      for (const to of graph[row]?.[col] || []) {
+      for (const to of row === count - 1 ? [] : graph[row]?.[col] || []) {
         const line =
           flown && s.path[row + 1] === to
             ? "flown"
@@ -1054,7 +1179,7 @@ function starMap() {
         );
       }
       const market = s.markets[row][col];
-      const label = pick(v);
+      const label = s.run ? zoneTitle(s, row, col) : pick(v);
       const tag = next ? "button" : "div";
       nodes.push(`<${tag} class="stop ${state} ${vias(row, col)}" ${next ? 'data-route="' + col + '"' : ""}
         style="grid-area:${gridRow}/${col + 2}" title="${row + 1} · ${label} · ${marketName(market)}">
@@ -1063,7 +1188,7 @@ function starMap() {
     }
   }
   return `<section class="atlas"><div class="mapKey"><span>${txt("Geflogen", "Flown")}</span><span>${txt("Nächster Sprung", "Next jump")}</span><span>${txt("Gesperrt", "Locked")}</span></div>
-    <div class="map" style="--rows:${s.map.length}"><svg viewBox="0 0 300 ${s.map.length * 60}" preserveAspectRatio="none" aria-hidden="true">
+    <div class="map" style="--rows:${count}"><svg viewBox="0 0 300 ${count * 60}" preserveAspectRatio="none" aria-hidden="true">
     ${lines.join("")}</svg>${nodes.join("")}</div>
     <div class="mapTrade">◇ ${marketName(1)}　✦ ${marketName(2)}</div></section>`;
 }
@@ -1106,6 +1231,21 @@ document.onkeydown = (e) => {
     opened = false;
     pressed.add(k);
     motion();
+  }
+  if (s.run && ["arrowup", "arrowdown", " "].includes(k)) {
+    e.preventDefault();
+    const room = at(s, s.crew[id]),
+      v = Math.max(
+        0,
+        Math.min(
+          4,
+          (room === 6 ? s.run.aim : s.run.lane) +
+            (k === "arrowup" ? -1 : k === "arrowdown" ? 1 : 0),
+        ),
+      );
+    if (room === 6 || room === 8)
+      action("op", { op: room === 6 ? "fire" : "lane", v });
+    return;
   }
   if (k === "e") handle("use");
   if (k === "escape") {
@@ -1165,6 +1305,8 @@ function alerts(s) {
       color: urgent ? "#ff796b" : "#ffd070",
     });
   }
+  for (const h of s.run?.haz || [])
+    hints.set(h.i, { label: danger(h.k), urgent: true, color: "#ff8568" });
   return hints;
 }
 let hints = new Map();
@@ -1177,7 +1319,7 @@ function flight() {
   const broken = s.broken.includes(room);
   const emergency = s.event && scenarios[s.event.type][4] === k && !broken;
   const service = !broken && s.service?.slot === room ? s.service : null;
-  const can = broken || !!service || k >= 0;
+  const can = broken || !!service || (s.run ? !!emergency : k >= 0);
   const dest = me?.path?.at(-1);
   if (!can || dest != null) opened = false;
   if (autoRoom && (autoRoom.turn !== s.turn || me?.moveId > autoRoom.seq))
@@ -1208,6 +1350,9 @@ function flight() {
     ui.innerHTML =
       '<div class="bridge"><div class="telemetry"><b id="sector"></b><span id="health"></span><span id="shield"></span><span id="course"></span><b id="money"></b></div><div id="incident"></div><div class="viewport">' +
       (!pad ? '<canvas id="deck"></canvas>' : "") +
+      (s.run
+        ? '<aside id="terminal"><canvas id="radar" width="520" height="180"></canvas><div id="ops"></div></aside>'
+        : "") +
       '<div id="console" ' +
       (active ? "" : "hidden") +
       ' class="card">' +
@@ -1252,7 +1397,7 @@ function flight() {
               txt("Unterwegs zu ", "Walking to ") +
               partName(dest) +
               "</span>"
-            : pad && !can && room >= 0
+            : pad && !s.run && !can && room >= 0
               ? '<span class="travel">' +
                 tr(bonus[s.mods.find((m) => m.slot === room).type]) +
                 "</span>"
@@ -1281,6 +1426,7 @@ function flight() {
       $("#job").textContent = prevLabel;
     }
   }
+  if (s.run) panelRun(s, me, partName);
   const workers = new Map();
   for (const p of Object.values(s.crew)) {
     const slot = workingAt(s, p);
@@ -1328,8 +1474,8 @@ function flight() {
   }
   const q = s.quest;
   $("#sector").textContent = tr("SEKTOR") + " " + s.level + "/" + s.map.length;
-  $("#health").textContent = "♥ " + tr("Hülle") + " " + s.hp;
-  $("#shield").textContent = "◈ " + tr("Schild") + " " + s.shield;
+  $("#health").textContent = "♥ " + tr("Hülle") + " " + Math.ceil(s.hp);
+  $("#shield").textContent = "◈ " + tr("Schild") + " " + Math.floor(s.shield);
   $("#course").textContent =
     "➤ " +
     Math.floor(s.dist) +
@@ -1358,6 +1504,20 @@ function flight() {
   $("#money").textContent = s.credits + " CR";
   const v = s.event && scenarios[s.event.type];
   const warnings = [];
+  if (s.run) {
+    $("#sector").textContent =
+      tr("SEKTOR") + " " + total(s) + "/" + (s.run.length || "∞");
+    if (s.run.heat >= 75) warnings.push(txt("Überhitzung", "Overheating"));
+    if (s.run.oxygen < 35) warnings.push("O₂ !");
+    if (s.run.swallowed)
+      warnings.push(txt("Antrieb auf 4!", "Set engine to 4!"));
+    if (!s.run.grid[0])
+      warnings.push(txt("Antrieb ohne Strom", "Engine unpowered"));
+    if (s.run.boss?.hp > 0)
+      warnings.push(
+        txt("Laser auf den hellen Kern", "Fire laser at the bright core"),
+      );
+  }
   if (s.rocks.length && (!s.ammo || s.broken.includes(6)))
     warnings.push("☄ Laser · " + Math.ceil(s.rocks[0] - s.time) + "s");
   if (v)
@@ -1370,6 +1530,13 @@ function flight() {
         " · " +
         Math.ceil(s.event.until - s.time) +
         "s",
+    );
+  if (s.run?.haz.length)
+    warnings.push(
+      s.run.haz
+        .slice(0, 2)
+        .map((h) => danger(h.k) + " · " + partName(h.i))
+        .join(" / "),
     );
   if (s.broken.length)
     warnings.push(

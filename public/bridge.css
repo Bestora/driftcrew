@@ -1,0 +1,201 @@
+.voyage,
+.refit {
+  margin: 10px 0;
+  color: #b5c5e1;
+  font: 15px/1.45 body;
+}
+.voyage > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.voyage select {
+  min-width: 0;
+  width: 100%;
+  padding: 7px 3px;
+  border: 1px solid #53688e;
+  border-radius: 7px;
+  background: #152542;
+  color: white;
+  font: 14px body;
+}
+.voyage small,
+.voyage summary {
+  display: block;
+  color: #9be0dd;
+  margin: 4px 0;
+  font: 14px body;
+  letter-spacing: 0;
+}
+.voyage summary {
+  cursor: pointer;
+  color: #ffc37d;
+}
+.refit button,
+#ops button,
+.voyage button {
+  font: 15px body;
+  padding: 6px 9px;
+  margin: 2px;
+  min-height: 34px;
+}
+.refit .wide {
+  width: 100%;
+}
+.flight .bridge:has(#ops) {
+  display: flex;
+  flex-direction: column;
+  max-width: 1510px;
+  margin: auto;
+}
+.flight .bridge:has(#ops) .viewport {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(335px, 33vw, 475px);
+  align-items: center;
+  gap: 12px;
+}
+.flight .bridge:has(#ops) .viewport #deck {
+  width: 100%;
+  min-height: 260px;
+  height: clamp(290px, 100svh - 340px, 730px);
+}
+.flight .viewport:has(#ops) #console:not([hidden]) {
+  position: relative;
+  grid-column: 1;
+  grid-row: 1;
+  transform: none;
+  inset: auto;
+  z-index: 3;
+  max-width: 100%;
+  margin: auto;
+}
+.flight .viewport:has(#ops) #deck {
+  grid-column: 1;
+  grid-row: 1;
+}
+#terminal {
+  width: 100%;
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  align-self: start;
+  background: #101b35eb;
+  border: 1px solid #42587a;
+  border-radius: 15px;
+  padding: 8px;
+  overflow: hidden;
+}
+#radar {
+  width: 100%;
+  display: block;
+  touch-action: manipulation;
+  cursor: crosshair;
+  border-radius: 10px;
+}
+#ops {
+  color: #d8e6ff;
+  font: 15px/1.4 body;
+  max-height: clamp(210px, 100svh - 505px, 540px);
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 6px 2px;
+}
+#ops nav,
+.powerrow,
+.bay {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+#ops nav button,
+.bay button:first-child {
+  flex: 1;
+}
+#ops button.active {
+  background: #70ebd4;
+  color: #101933;
+}
+#ops .risk,
+.boss {
+  color: #ff997d;
+}
+#ops .cmd {
+  margin: 4px;
+  color: #ffdc91;
+}
+#ops .statusline {
+  font: 13px/1.6 mono;
+  color: #86f8e6;
+}
+#ops .powerrow button:first-child {
+  margin-left: auto;
+}
+.powerrow b {
+  margin: 0 10px;
+}
+.flight.pad .bridge:has(#ops) .viewport {
+  display: flex;
+  flex-direction: column;
+}
+.flight.pad #terminal {
+  max-width: 510px;
+  margin: auto;
+}
+.flight.pad #ops {
+  max-height: none;
+}
+.flight .bridge:has(#ops) .jump button {
+  overflow-wrap: anywhere;
+}
+body[data-phase="dock"] .dock span {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 850px) {
+  .flight .bridge:has(#ops) .viewport {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .flight .bridge:has(#ops) .viewport #deck {
+    order: 3;
+    min-height: 210px;
+    height: 270px;
+  }
+  #terminal {
+    order: 2;
+    max-width: 550px;
+    margin: auto;
+  }
+  #ops {
+    max-height: none;
+  }
+  #ops button {
+    min-height: 39px;
+    font-size: 14px;
+    padding: 5px 7px;
+  }
+  .flight .bridge:has(#ops) .viewport #console:not([hidden]) {
+    order: 1;
+  }
+  .flight .bridge:has(#ops) .controls {
+    order: -1;
+  }
+  .flight .bridge:has(#ops) .telemetry {
+    order: -3;
+  }
+  .flight .bridge:has(#ops) #incident {
+    order: -2;
+  }
+}
+@media (max-width: 440px) {
+  #ops nav button {
+    padding: 5px 2px;
+    margin: 1px;
+    font-size: 13px;
+    min-width: 0;
+  }
+}
