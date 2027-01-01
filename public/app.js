@@ -1050,4 +1050,3 @@ window.gameReady = (latest) => {
   if (hash) connect();
 };
 render();
-

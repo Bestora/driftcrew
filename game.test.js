@@ -44,6 +44,12 @@ test("Fünf Sektoren, vier Anbauten und Sieg", () => {
     for (let j = 0; j < 10; j++) solve(s, 0);
     for (let t = 0; t < 350; t++) {
       tick(s, 0.1);
+      if (s.event)
+        act(s, "pilot", {
+          type: "event",
+          station: scenarios[s.event.type][4],
+          turn: s.turn,
+        });
       solve(s, 1);
     }
     if (i === 4) break;
@@ -116,4 +122,15 @@ test("Route und einmaliger Kauf", () => {
     act(s, "host", { type: "buy", item: 1, turn: s.turn });
   assert.equal(s.credits, 12);
   assert.equal(s.shield, 60);
+});
+test("Unbehandelter Druckabfall blockiert ein System bis zur Reparatur", () => {
+  const s = launch();
+  s.map[0][1] = 5;
+  s.next = 100;
+  tick(s, 12);
+  tick(s, 18);
+  assert.equal(s.broken.length, 1);
+  const slot = s.broken[0];
+  act(s, "pilot", { type: "repair", turn: s.turn, slot });
+  assert.deepEqual(s.broken, []);
 });
