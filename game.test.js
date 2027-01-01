@@ -134,3 +134,76 @@ test("Unbehandelter Druckabfall blockiert ein System bis zur Reparatur", () => {
   act(s, "pilot", { type: "repair", turn: s.turn, slot });
   assert.deepEqual(s.broken, []);
 });
+import { catalog, pools, prepare, deal } from "./public/pool.js";
+test("Alle 38 Minispiele sind erreichbar, kein Doppel beim Nachziehen", () => {
+  assert.equal(catalog.length, 38);
+  const s = launch();
+  prepare(s);
+  pools.forEach((pool, k) => {
+    let last;
+    for (let n = 0; n < 10; n++) {
+      const drawn = new Set();
+      for (let j = 0; j < pool.length; j++) {
+        const game = s.bags[k][0];
+        assert.notEqual(game, last);
+        drawn.add(game);
+        last = game;
+        deal(s, k);
+      }
+      assert.deepEqual(drawn, new Set(pool));
+    }
+  });
+});
+test("Stationen ziehen nur bei erfolgreicher Aktion eine neue Aufgabe", () => {
+  const s = launch();
+  const first = structuredClone(s.bags);
+  solve(s, 1);
+  assert.deepEqual(s.bags, first);
+  solve(s, 0);
+  assert.deepEqual(s.bags[0], first[0].slice(1));
+  s.broken = [6];
+  act(s, "pilot", { type: "repair", slot: 6, turn: s.turn });
+  assert.deepEqual(s.bags[5], first[5].slice(1));
+});
+import { bots } from "./public/crew.js";
+test("NPCs sind nur vom Host steuerbar und belegen höchstens vier Plätze", () => {
+  const s = launch();
+  act(s, "pilot", { type: "team", delta: 1 });
+  assert.equal(bots(s).length, 0);
+  for (let i = 0; i < 6; i++) act(s, "host", { type: "team", delta: 1 });
+  assert.equal(bots(s).length, 4);
+  act(s, "host", { type: "team", delta: -1 });
+  assert.equal(bots(s).length, 3);
+});
+test("Helfer laufen zum Steuer, geben Menschen Vorrang und stoppen in der Pause", () => {
+  const s = launch();
+  s.crew.host = { name: "Host", x: 164, y: 0 };
+  act(s, "host", { type: "team", delta: 1 });
+  for (let i = 0; i < 50; i++) tick(s, 0.1);
+  assert.equal(s.thrust, 0);
+  s.crew.host.x = 0;
+  s.next = 100;
+  s.due = null;
+  for (let i = 0; i < 10; i++) tick(s, 0.1);
+  assert.equal(s.thrust, 0);
+  act(s, "host", { type: "pause" });
+  for (let i = 0; i < 80; i++) tick(s, 0.1);
+  assert.equal(s.thrust, 0);
+  act(s, "host", { type: "pause" });
+  for (let i = 0; i < 50; i++) tick(s, 0.1);
+  assert.ok(s.dist > 0);
+  assert.equal(at(s, s.crew.npc0), 8);
+});
+test("NPC repariert vor Ort und kauft nichts in der Werft", () => {
+  const s = launch();
+  s.broken = [8];
+  act(s, "host", { type: "team", delta: 1 });
+  for (let i = 0; i < 55; i++) tick(s, 0.1);
+  assert.deepEqual(s.broken, []);
+  s.phase = "dock";
+  const credits = s.credits;
+  for (let i = 0; i < 100; i++) tick(s, 0.1);
+  assert.equal(s.credits, credits);
+  assert.equal(s.phase, "dock");
+  assert.equal(s.mods.length, 0);
+});

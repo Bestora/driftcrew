@@ -1,0 +1,212 @@
+.arcade .field {
+  position: relative;
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 6px;
+  max-width: 330px;
+  width: 94%;
+  height: 186px;
+  touch-action: none;
+}
+.arcade output {
+  font: 16px mono;
+  color: var(--cyan);
+  white-space: pre;
+}
+.arcade button {
+  font: 24px mono;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  touch-action: none;
+}
+.arcade .spot,
+.arcade .ring,
+.arcade .catch,
+.arcade .fall {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  height: 44px;
+  width: 44px;
+  border-radius: 100%;
+  font: 24px mono;
+  background: #33476a;
+  border: 2px solid #6298c9;
+  cursor: grab;
+}
+.arcade .lit,
+.arcade .lit:active {
+  color: #0d2332;
+  background: #53ecc8;
+  box-shadow: 0 0 16px #59ffd355;
+}
+.arcade .wall {
+  background: repeating-linear-gradient(45deg, #392c4e 0 6px, #4a3041 6px 12px);
+  color: #e77b83;
+}
+.arcade .bay {
+  border-style: dashed;
+  color: var(--cyan);
+  background: #143342;
+}
+.arcade .ring {
+  width: 64px;
+  height: 64px;
+  border: 3px dashed var(--cyan);
+  background: #20ebb311;
+  left: 50%;
+  top: 50%;
+}
+@keyframes floatRing {
+  from {
+    top: 22%;
+  }
+  to {
+    top: 78%;
+  }
+}
+.arcade .orbitTrack,
+.arcade .scope {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 136px;
+  height: 136px;
+  border: 2px dashed #798cbe;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.orbitTrack b,
+.orbitTrack i {
+  font: 34px body;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  color: var(--hot);
+}
+.orbitTrack i {
+  color: var(--cyan);
+  font-size: 52px;
+}
+.arcade .bar {
+  position: relative;
+  margin: auto;
+  width: 90%;
+  height: 40px;
+  border: 1px solid #68749a;
+  background: #132238;
+}
+.arcade .bar i,
+.arcade .bar b,
+.arcade .bar em {
+  position: absolute;
+  display: block;
+  height: 100%;
+  width: 22%;
+  background: #21a787;
+  transform: translateX(-50%);
+}
+.arcade .bar b {
+  width: 5px;
+  background: white;
+}
+.arcade .bar em {
+  background: #ffbb5a88;
+  transform: none;
+  border-right: 3px solid #fff;
+}
+.arcade .fall {
+  color: gold;
+  border: 0;
+  background: none;
+  font-size: 36px;
+}
+.arcade .catch {
+  top: 88%;
+  width: 28%;
+  border-radius: 0 0 16px 16px;
+  height: 18px;
+  border: 4px solid var(--cyan);
+  border-top: 0;
+}
+.pulse .ring {
+  height: 98px;
+  width: 98px;
+}
+.pulse .ring:last-child {
+  border: 3px solid #ff895c;
+  background: none;
+}
+.arcade .scope i,
+.arcade .scope b {
+  transform-origin: 50% 100%;
+  position: absolute;
+  bottom: 50%;
+  left: calc(50% - 13px);
+  width: 26px;
+  height: 50%;
+  background: #54ffc6;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.arcade .scope b {
+  height: 58%;
+  width: 4px;
+  left: calc(50% - 2px);
+  background: #ffa871;
+  clip-path: none;
+}
+.arcade button:disabled {
+  opacity: 0.55;
+  color: var(--cyan);
+}
+.arcade .aligned {
+  color: var(--cyan);
+  border-color: var(--cyan);
+}
+.arcade button:active {
+  background: #e0804c;
+}
+.arcade.gears button {
+  border: 6px dotted #687ea5;
+  border-radius: 50%;
+  height: 86px;
+  margin: auto 0;
+}
+.arcade.reflex button {
+  border-radius: 100%;
+  aspect-ratio: 1;
+  margin: auto;
+  height: 140px;
+  border-width: 4px;
+}
+.arcade.laser button {
+  font-size: 30px;
+}
+#sim {
+  width: min(420px, 96%);
+  max-width: 96%;
+  padding: 20px;
+}
+#sim::backdrop,
+dialog::backdrop {
+  background: #040919ba;
+  backdrop-filter: blur(7px);
+}
+#sim h2 {
+  font-size: 30px;
+  margin: 12px 0;
+}
+#sim p {
+  margin: 0 0 12px;
+}
+#sim .row {
+  margin-top: 16px;
+}
+#sim select {
+  max-width: 70%;
+  padding: 10px;
+  background: #1a2a46;
+  border-radius: 8px;
+  font: 15px body;
+}

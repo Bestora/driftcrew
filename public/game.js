@@ -1,3 +1,5 @@
+import { helpers, resizeTeam } from "./crew.js";
+import { prepare, deal } from "./pool.js";
 import { economy, buy, market, contract, reward, rank } from "./trade.js";
 import {
   chart,
@@ -19,6 +21,7 @@ export const fresh = () => ({
   ...chart(),
   ...economy(),
   phase: "lobby",
+  bags: null,
   boost: 0,
   crew: {},
   level: 1,
@@ -49,11 +52,24 @@ export const slots = (s) =>
   );
 export function act(s, id, a) {
   if (!a) return;
+  prepare(s);
   if (id === "host") {
+    if (a.type === "team") {
+      resizeTeam(s, a.delta);
+      return;
+    }
     if (a.type === "reset") {
       const crew = s.crew;
       for (const p of Object.values(crew))
-        Object.assign(p, { xp: 0, x: undefined, y: undefined });
+        Object.assign(p, {
+          xp: 0,
+          x: undefined,
+          y: undefined,
+          job: null,
+          target: null,
+          progress: 0,
+          started: null,
+        });
       Object.assign(s, fresh(), { crew, turn: s.turn + 1 });
       return;
     }
@@ -127,6 +143,7 @@ export function act(s, id, a) {
     a.type === "repair" &&
     s.broken.includes(a.slot)
   ) {
+    deal(s, 5);
     s.broken = s.broken.filter((x) => x !== a.slot);
     s.hp = Math.min(100 + power(s, 1) * 25, s.hp + 10 + 3 * skill(1));
     reward(s, player, -1);
@@ -162,14 +179,17 @@ export function act(s, id, a) {
     s.hp = Math.min(100 + power(s, 1) * 25, s.hp + 15 + skill(1) * 3);
   if (k === 1) s.credits += 2 + skill(2);
   reward(s, player, k);
+  deal(s, k);
   s.tasks[k]++;
   s.flash = { id, k, end: s.time + 0.8 };
 }
 export function tick(s, dt) {
+  prepare(s);
   Object.values(s.crew).forEach((p, i) => walk(s, p, i, dt));
   if (s.phase !== "flight") return;
   s.time += dt;
   incident(s);
+  if (s.phase === "flight") helpers(s, act);
   if (s.phase !== "flight") return;
   const move = Math.min(s.thrust, dt * (s.boost > s.time ? 5 : 3));
   s.dist += move;
@@ -187,7 +207,11 @@ export function tick(s, dt) {
     s.rocks.push(s.time + 7);
     s.rocks.sort((a, b) => a - b);
     s.next =
-      s.time + Math.max(2.6, 9 - s.level - 0.8 * Object.keys(s.crew).length);
+      s.time +
+      Math.max(
+        2.6,
+        9 - s.level - 0.8 * Object.values(s.crew).filter((p) => !p.bot).length,
+      );
   }
   if (s.time >= s.rocks[0]) {
     s.rocks.shift();

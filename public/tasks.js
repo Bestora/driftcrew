@@ -1,3 +1,4 @@
+import { arcade } from "./arcade.js";
 import { english } from "./lang.js";
 const t = (de, en) => (english ? en : de);
 const color = ["#6ae7cd", "#ff9464", "#c6a5ff", "#ffdb62"];
@@ -29,6 +30,7 @@ export function panel(root, kind, finish) {
       "</div>";
     return root.lastElementChild;
   };
+  arcade(root, kind, start, done);
   if (kind === "wires") {
     const left = shuffle([0, 1, 2, 3]),
       right = left.slice(1).concat(left[0]);

@@ -1,3 +1,6 @@
+import { bots, resizeTeam } from "./crew.js";
+import { training } from "./training.js";
+import { audioToggle, audioFrame } from "./sound.js";
 import { deck, avatar } from "./deck.js";
 import { roles, skins, gear, rank, market, goods } from "./trade.js";
 import { jobs, scenarios, reachable } from "./routes.js";
@@ -74,15 +77,7 @@ const labels = [
     txt("Antrieb", "Engine"),
     txt("Werkstatt", "Workshop"),
   ],
-  base = stations,
-  crewColors = [
-    "#ff995d",
-    "#52e2d5",
-    "#b19bff",
-    "#ffdb71",
-    "#ff889e",
-    "#8fc4ff",
-  ];
+  base = stations;
 const esc = (x) =>
   String(x)
     .replaceAll("&", "&amp;")
@@ -135,7 +130,10 @@ function receive(m) {
       !base[station]
     )
       return;
-    if (!s.crew[id] && Object.keys(s.crew).length >= 8) return;
+    if (!s.crew[id] && Object.keys(s.crew).length >= 8) {
+      if (bots(s).length) resizeTeam(s, -1);
+      else return;
+    }
     keys.set(id, pairToken);
     s.crew[id] = {
       ...s.crew[id],
@@ -228,7 +226,7 @@ setInterval(() => {
         seen: Date.now(),
       };
     for (let [k, v] of Object.entries(s.crew))
-      if (Date.now() - v.seen > 15000) {
+      if (!v.bot && Date.now() - v.seen > 15000) {
         delete s.crew[k];
         keys.delete(k);
       }
@@ -252,11 +250,31 @@ setInterval(() => {
         ? tr("VERBUNDEN")
         : tr("VERBINDE …");
   render();
+  audioFrame(s, pad);
 }, 60);
 const btn = (a, t, cl = "") =>
   '<button class="' + cl + '" data-a="' + a + '">' + t + "</button>";
 const partName = (x) =>
   labels[base.indexOf(x)] || tr(parts[s.mods.find((m) => m.slot === x)?.type]);
+function teamControls() {
+  if (!host) return "";
+  const n = bots(s).length;
+  return (
+    '<div class="npcbox"><span>' +
+    txt("NPC-Hilfe", "NPC crew") +
+    '</span><button aria-label="' +
+    txt("NPC entfernen", "Remove NPC") +
+    '" data-a="fewer" ' +
+    (!n ? "disabled" : "") +
+    ">−</button><b>" +
+    n +
+    '</b><button aria-label="' +
+    txt("NPC hinzufügen", "Add NPC") +
+    '" data-a="more" ' +
+    (n >= 4 || Object.keys(s.crew).length === 8 ? "disabled" : "") +
+    ">+</button></div>"
+  );
+}
 function roster() {
   return (
     '<div class="row"><small>CREW</small><small>' +
@@ -265,17 +283,17 @@ function roster() {
     Object.entries(s.crew)
       .map(
         ([k, p], i) =>
-          '<div class="member"><i style="color:' +
-          crewColors[i % 6] +
-          '"></i>' +
+          '<div class="member"><canvas class="mini" width="48" height="48"></canvas>' +
           esc(p.name) +
           (k === id ? " " + tr("(du)") + "" : "") +
           "<small>" +
-          (s.phase === "lobby"
-            ? k === "host"
-              ? "HOST"
-              : tr("BEREIT")
-            : pick(roles[p.role] || roles[0]) + " · Lv " + rank(p)) +
+          (p.bot
+            ? "NPC · " + pick(roles[p.role])
+            : s.phase === "lobby"
+              ? k === "host"
+                ? "HOST"
+                : tr("BEREIT")
+              : pick(roles[p.role] || roles[0]) + " · Lv " + rank(p)) +
           "</small></div>",
       )
       .join("")
@@ -347,13 +365,19 @@ function cockpit() {
       "</small><h2>" +
       tr("Deine Crew") +
       "</h2>" +
+      '<div class="tools">' +
       invite() +
-      (host
-        ? btn("tv", (tv ? "✓ " : "") + txt("Nur TV", "TV only"), "text")
-        : "") +
+      btn("train", txt("Training", "Practice"), "train") +
+      "</div>" +
       (!(host && tv) ? wardrobe() : "") +
+      teamControls() +
       roster() +
-      btn("rename", tr("Namen ändern"), "text") +
+      '<div class="lobbyActions">' +
+      (!(host && tv) ? btn("rename", tr("Namen ändern"), "text") : "") +
+      (host
+        ? btn("tv", (tv ? "▣ " : "□ ") + txt("Nur TV", "TV only"), "text")
+        : "") +
+      "</div>" +
       (host
         ? btn("start", "" + tr("Flug starten") + " &nbsp; →", "primary wide")
         : "<p>" + tr("Warte auf den Start …") + "</p>")
@@ -401,6 +425,7 @@ function cockpit() {
         lost: tr("Schiff verloren"),
       }[s.phase] +
       "</h2>" +
+      teamControls() +
       roster() +
       (host
         ? btn(
@@ -459,6 +484,8 @@ function render() {
     signature = "";
     return;
   }
+  document.body.dataset.phase = s.phase;
+  if (s.phase !== "lobby") $("#sim")?.close();
   document.body.classList.toggle("flight", s.phase === "flight");
   if (s.phase === "flight") {
     flight();
@@ -532,7 +559,17 @@ function render() {
 function animate(t) {
   if (s) draw(s, t);
   if ($("#deck")) deck($("#deck"), s, host && tv ? "" : id, partName, t);
-  if ($("#portrait")) avatar($("#portrait"), outfit(), t);
+  if ($("#portrait"))
+    avatar(
+      $("#portrait"),
+      outfit(),
+      t,
+      Math.max(0, Object.keys(s.crew).indexOf(id)),
+    );
+  if (s)
+    document
+      .querySelectorAll(".mini")
+      .forEach((el, i) => avatar(el, Object.values(s.crew)[i] || {}, t, i));
   requestAnimationFrame(animate);
 }
 requestAnimationFrame(animate);
@@ -543,8 +580,15 @@ function toast(msg) {
   timeout = setTimeout(() => ($("#toast").textContent = ""), 1800);
 }
 function handle(a) {
+  if (a === "train") return training();
   let n = Number(a.slice(-1));
+  if (a === "more" || a === "fewer")
+    return action("team", { delta: a === "more" ? 1 : -1 });
   if (a === "tv") {
+    if (tv && Object.keys(s.crew).length >= 8) {
+      if (bots(s).length) resizeTeam(s, -1);
+      else return toast(txt("Crew voll", "Crew full"));
+    }
     tv = !tv;
     sessionStorage.tv = tv ? "yes" : "no";
     signature = "";
@@ -621,9 +665,12 @@ ui.onsubmit = (e) => {
   }
 };
 document.onclick = (e) => {
+  const route = e.target.closest("[data-route]")?.dataset.route;
+  if (route !== undefined) return handle("route" + route);
   let a = e.target.closest("button")?.dataset.a;
   if (a && a !== "join") handle(a);
 };
+$("#audio").onclick = () => audioToggle();
 $("#full").onclick = () =>
   document.fullscreenElement
     ? document.exitFullscreen()
@@ -650,18 +697,25 @@ function wardrobe() {
       .join("") +
     "</select>";
   return (
-    '<div class="wardrobe"><canvas id="portrait" width="48" height="48"></canvas><div>' +
-    opts("role", roles) +
-    opts("skin", skins) +
-    opts("gear", gear) +
-    "</div></div><small>" +
+    '<div class="wardrobe"><canvas id="portrait" width="48" height="48"></canvas><div class="loadout">' +
+    [
+      [txt("Rolle", "Role"), "role", roles],
+      ["Skin", "skin", skins],
+      [txt("Zubehör", "Gear"), "gear", gear],
+    ]
+      .map(
+        ([label, key, list]) =>
+          "<label>" + label + opts(key, list) + "</label>",
+      )
+      .join("") +
+    '<span class="trait">✦ ' +
     [
       txt("Mehr Schub", "More thrust"),
       txt("Bessere Reparaturen", "Better repairs"),
       txt("Credits pro Abschuss", "Credits per shot"),
       txt("Mehr Schild", "Extra shield"),
     ][outfit().role] +
-    "</small>"
+    "</span></div></div>"
   );
 }
 ui.onchange = (e) => {
@@ -752,7 +806,11 @@ function starMap() {
               (s.path[r] === j && s.path[r + 1] === k ? "#ff855a" : "#686c9b") +
               '" stroke-dasharray="4 4"/>';
       nodes +=
-        '<g transform="translate(' +
+        "<g " +
+        (r === s.level && reachable(s, j)
+          ? 'class="waypoint" data-route="' + j + '" '
+          : "") +
+        'transform="translate(' +
         x +
         " " +
         y +
@@ -843,6 +901,8 @@ function flight() {
     s.broken,
     s.event?.type,
     s.mods,
+    bots(s).length,
+    Object.keys(s.crew).length,
   ]);
   if (signature !== sig) {
     const prevTask = $("#console:not([hidden]) #task"),
@@ -886,6 +946,7 @@ function flight() {
         : "") +
       '<div id="mission"></div><footer>' +
       (!pad ? btn("qr", "QR") + btn("copy", tr("Link kopieren")) : "") +
+      teamControls() +
       (host ? btn("pause", "Ⅱ Pause") : "") +
       "</footer></div>";
     if (active && prevTask) {
@@ -904,6 +965,19 @@ function flight() {
     Math.round(s.dist + s.thrust) +
     "%" +
     (s.boost > s.time ? " ⚡" : "");
+  for (const [key, fraction] of [
+    ["health", s.hp / (100 + s.mods.filter((m) => m.type === 1).length * 25)],
+    ["shield", s.shield / 60],
+    ["course", s.dist / 100],
+  ])
+    $("#" + key).style.setProperty(
+      "--amount",
+      Math.round(100 * fraction) + "%",
+    );
+  $("#incident").classList.toggle(
+    "alarm",
+    !!(s.event || s.rocks.length || s.broken.length),
+  );
   $("#money").textContent = s.credits + " CR";
   const v = s.event && scenarios[s.event.type];
   const hazard = s.rocks.length
@@ -926,7 +1000,9 @@ function flight() {
           : txt("Zeit abgelaufen", "Time up")
         : s.broken.length
           ? "⚠ " + s.broken.map(partName).join(" · ")
-          : txt("Steuer bedienen, um zu fliegen", "Use the helm to fly"));
+          : s.thrust > 0
+            ? txt("Kurs stabil", "On course")
+            : txt("Steuer bedienen, um zu fliegen", "Use the helm to fly"));
   $("#mission").textContent =
     (me
       ? me.name +
@@ -955,18 +1031,9 @@ function flight() {
   ].join(":");
   if (taskEl.dataset.key === key && taskEl.dataset.wait !== key) return;
   taskEl.dataset.key = key;
-  const jobsByRoom = [
-    ["order", "tune"],
-    ["clean", "order"],
-    ["pump", "valve"],
-    ["valve", "pump"],
-    ["wires", "clean"],
-  ];
-  const kind = broken
-    ? ["wires", "valve", "clean", "tune", "pump", "order"][room % 6]
-    : emergency
-      ? jobs[s.event.type]
-      : jobsByRoom[k][s.tasks[k] % 2];
+  const kind = emergency
+    ? jobs[s.event.type]
+    : s.bags?.[broken ? 5 : k]?.[0] || "order";
   $("#job").textContent =
     (broken ? "⚠ " : emergency ? "✦ " : "") +
     partName(room) +
