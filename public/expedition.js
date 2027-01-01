@@ -1,3 +1,4 @@
+import { chapter, consequence, exchange, duty } from "./frontier.js";
 import { encounter, syncRelay } from "./encounter.js";
 import { at, rooms, stations, center, route } from "./walk.js";
 import {
@@ -75,6 +76,12 @@ export function startRun(s, a) {
     oxygen: 100,
     beat: 0,
   });
+  for (const p of crew(s)) delete p.duty;
+  if (mode !== 5) {
+    if (a.kit === 1) r.scrap += 2;
+    if (a.kit === 2) r.food += 3;
+    if (a.kit === 3) r.escort = true;
+  }
   chartRun(s);
   if (s.crew.host) Object.assign(s.crew.host, center(8));
   if (r.ship === 0) {
@@ -106,7 +113,7 @@ export function capacity(s) {
 }
 export const cargo = (s) =>
   1 + 3 * power(s, 12) - s.run.goods - Number(!!s.run.egg);
-export const price = (s) => Math.max(3, 14 + s.run.zone * 2 - s.run.rep * 3);
+
 export function fitsModule(s, slot, type) {
   if (
     !slots(s).includes(slot) ||
@@ -171,6 +178,14 @@ function refit(s, index, to) {
     0,
     Math.min(r.goods, 1 + 3 * power(s, 12) - Number(!!r.egg)),
   );
+  if (r.freight) {
+    let left = r.goods;
+    r.freight = r.freight.map((q) => {
+      const keep = Math.min(left, q);
+      left -= keep;
+      return keep;
+    });
+  }
   s.hp = Math.min(s.hp, hullLimit(s));
 }
 export function enter(s) {
@@ -192,6 +207,7 @@ export function enter(s) {
     swallowed: false,
   });
   s.rocks = [];
+  chapter(s, n);
   if (n > 1) s.boost += Math.min(20, s.thrust * 0.4);
   s.thrust = 100;
   s.due = s.time + 32;
@@ -302,6 +318,7 @@ export function decision(s, dt) {
     (!votes.length || votes.includes(undefined))
   )
     return;
+  consequence(s, c.key, i, rand);
   const relic = () => r.queue.push(9);
   if ((c.key === 2 && i === 2) || (c.key === 4 && i === 0)) {
     log(r, 10 + c.key * 10 + i);
@@ -468,14 +485,7 @@ export function order(s, id, a) {
     }
     if (k === "sell" || (k === "move" && Number.isInteger(a.to) && a.to >= 0))
       refit(s, v, k === "sell" ? -1 : a.to);
-    if (k === "load" && cargo(s) > 0 && s.credits >= price(s)) {
-      s.credits -= price(s);
-      r.goods++;
-    }
-    if (k === "unload" && r.goods) {
-      s.credits += price(s) - 2;
-      r.goods--;
-    }
+    if (k === "load" || k === "unload") exchange(s, v, k === "load", cargo(s));
     return;
   }
   if (s.phase !== "flight") return;
@@ -605,6 +615,19 @@ export function order(s, id, a) {
     p.cool = now + (p.perks?.includes(3) ? 20 : 40);
   }
   if (p.path?.length || i < 0 || offline(s, i)) return;
+  if (k === "duty") duty(s, p, i, v);
+  if (k === "support" && !(p.support > s.time)) {
+    const allies = crew(s).filter(
+      (q) => q !== p && q.life !== 0 && at(s, q) === i,
+    );
+    if (allies.length) {
+      for (const q of allies) {
+        q.life = Math.min(100, (q.life ?? 100) + 25);
+        q.cool = Math.max(now, (q.cool || 0) - 10);
+      }
+      p.support = now + 35;
+    }
+  }
   if (k === "relay") syncRelay(s, i);
   if (
     k === "lane" &&
@@ -631,7 +654,7 @@ export function order(s, id, a) {
     !(r.shot > now)
   ) {
     r.aim = v;
-    r.shot = now + 1.5 / r.grid[2];
+    r.shot = now + (r.overdrive > now ? 0.75 : 1.5) / r.grid[2];
     shoot(
       s,
       p,
@@ -859,7 +882,7 @@ function beat(s) {
       .every((p) => p.life === 0)
   )
     s.hp = 0;
-  const drones = power(s, 6) + Number(!!r.pet);
+  const drones = power(s, 6) + Number(!!r.pet) + Number(!!r.escort);
   if (drones && r.beat % 3 === 0)
     shoot(s, null, r.targets[0]?.lane ?? b?.lane ?? 0, drones * 2);
   if (

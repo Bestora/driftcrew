@@ -880,3 +880,7 @@ body[data-phase="away"] #ui {
 #toast {
   pointer-events: none;
 }
+
+.voyage > div:has([data-setting="kit"]) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}

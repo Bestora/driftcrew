@@ -730,6 +730,7 @@ function render() {
     s.run?.choice?.votes,
     s.mods,
     s.run?.goods,
+    s.run?.freight,
     config(),
     s.level,
     Object.entries(s.crew).map(([k, p]) => [

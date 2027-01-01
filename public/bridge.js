@@ -1,3 +1,11 @@
+import {
+  assignment,
+  factions,
+  standing,
+  products,
+  quote,
+  manifest,
+} from "./frontier.js";
 import { english } from "./lang.js";
 import {
   ships,
@@ -12,14 +20,7 @@ import {
 import { reachable } from "./routes.js";
 import { at, rooms } from "./walk.js";
 import { power, offline, hullLimit } from "./ship.js";
-import {
-  capacity,
-  total,
-  price,
-  cargo,
-  valid,
-  perkOptions,
-} from "./expedition.js";
+import { capacity, total, cargo, valid, perkOptions } from "./expedition.js";
 const t = (a, b) => (english ? b : a);
 const name = (pair, offset = 0) => pair[offset + Number(english)];
 const button = (a, label, c = "") =>
@@ -33,6 +34,10 @@ const profile = JSON.parse(
 const saved = () => localStorage.driftSave;
 export const config = () => ({
   expedition: true,
+  kit:
+    profile.best >= locked("kit", +localStorage.kit)
+      ? +localStorage.kit || 0
+      : 0,
   mode: +(localStorage.mode ?? 1),
   ship: +(localStorage.ship ?? 0),
   depth: +(localStorage.depth ?? 0),
@@ -40,6 +45,7 @@ export const config = () => ({
 });
 export const locked = (k, i) =>
   ({
+    kit: [0, 2, 4, 8],
     ship: [0, 0, 1, 2, 4],
     role: [0, 0, 0, 0, 0, 0, 1, 0, 2, 0],
     skin: [0, 0, 0, 0, 0, 2],
@@ -100,6 +106,14 @@ export function setup(host) {
       ? "<div>" +
         select("mode", modes) +
         select("ship", ships) +
+        (cfg.mode === 5
+          ? ""
+          : select("kit", [
+              ["Startpaket · ohne", "Starting kit · none"],
+              ["+2 Schrott", "+2 scrap"],
+              ["+3 Essen", "+3 food"],
+              ["Eskortdrohne", "Escort drone"],
+            ])) +
         select("depth", [
           ["Normal", "Normal"],
           ["Hart", "Hard"],
@@ -172,6 +186,16 @@ export function vote(s, id) {
     " CR</small><h2>" +
     name(x) +
     "</h2>" +
+    (c.key === 6 && manifest(s.run)[2]
+      ? "<p>" +
+        t(
+          "Schwarzglas wird bei Kontrolle eingezogen. Schmuggelrisiko ",
+          "Inspection seizes Blackglass. Smuggling risk ",
+        ) +
+        (Object.values(s.crew).some((p) => p.role === 4) ? "20%" : "50%") +
+        "</p>"
+      : "") +
+    (c.key >= 10 ? "<p>" + reputation(s.run) + "</p>" : "") +
     c.options
       .map((i) => {
         const n = Object.values(c.votes).filter((v) => v === i).length;
@@ -197,6 +221,13 @@ export function vote(s, id) {
     "</p>"
   );
 }
+const reputation = (r) =>
+  factions
+    .map(
+      (x, k) =>
+        name(x) + " " + (standing(r)[k] > 0 ? "+" : "") + standing(r)[k],
+    )
+    .join(" · ");
 export function refit(s, to, partName) {
   const r = s.run;
   return (
@@ -207,6 +238,8 @@ export function refit(s, to, partName) {
       "wide",
     ) +
     "<p>" +
+    name(zones[r.zone]) +
+    " · " +
     t("Fracht", "Cargo") +
     " " +
     r.goods +
@@ -214,10 +247,29 @@ export function refit(s, to, partName) {
     cargo(s) +
     t(" frei", " free") +
     "</p>" +
-    (cargo(s) > 0 ? op("load", t("Kaufen ", "Buy ") + price(s) + " CR") : "") +
-    (r.goods
-      ? op("unload", t("Verkaufen ", "Sell ") + (price(s) - 2) + " CR")
-      : "") +
+    products
+      .map((x, k) => {
+        const cost = quote(r, k),
+          q = manifest(r)[k];
+        return (
+          "<div>" +
+          name(x) +
+          " ×" +
+          q +
+          (k === 2 ? t(" · illegal", " · illegal") : "") +
+          " " +
+          (cargo(s) > 0
+            ? s.credits >= cost
+              ? op("load", t("Kauf ", "Buy ") + cost + " CR", k)
+              : cost + " CR"
+            : "") +
+          (q
+            ? op("unload", t("Verkauf ", "Sell ") + (cost - 2) + " CR", k)
+            : "") +
+          "</div>"
+        );
+      })
+      .join("") +
     s.mods
       .map(
         (m, i) =>
@@ -243,6 +295,17 @@ export const preview = (s, row, col) =>
   zoneTitle(s, row, col) +
   "</strong> · " +
   name(zones[s.run.zones[row][col]], 2) +
+  "<br><small>" +
+  t("Nach Ankunft · Verkauf ", "On arrival · sell ") +
+  products
+    .map(
+      (x, k) =>
+        name(x) +
+        " " +
+        (quote(s.run, k, s.run.zones[row][col], s.run.leg * 10 + row + 1) - 2),
+    )
+    .join(" · ") +
+  " CR</small>" +
   "<br>";
 export const danger = (k) =>
   t(
@@ -319,6 +382,18 @@ export function report(s) {
     "</p>"
   );
 }
+const contracts = [
+  ["Flugplan · 12 s Schub", "Flight plan · 12 s boost"],
+  ["Ersatzteilliste · +2 Schrott", "Parts list · +2 scrap"],
+  ["Zielmatrix · 12 s Schnellfeuer", "Target matrix · 12 s rapid fire"],
+  ["Kühlkurve · −25°", "Coolant curve · −25°"],
+  ["Frachtbrief · +15 CR extra", "Waybill · +15 CR extra"],
+  ["Ladeprotokoll · Akku voll", "Charge log · full battery"],
+  ["Sporenprobe · O₂ voll", "Spore sample · full O₂"],
+  ["Frühwarnung · Gefahr 12 s später", "Early warning · hazard delayed 12 s"],
+  ["Rationen · +2 Essen", "Rations · +2 food"],
+  ["Sternenkarte · 25 s Radar", "Star chart · 25 s radar"],
+];
 export function panelRun(s, p, partName) {
   const r = s.run,
     i = at(s, p),
@@ -483,6 +558,21 @@ export function panelRun(s, p, partName) {
               : t("Ersatzteil nehmen", "Take spare"),
             p.part,
           ) + (r.relic.includes(7) ? op("pizza", "Pizza") : "");
+      const job = assignment(s, p);
+      if (job.step < 2 && job.slot === i && !moving && !offlineHere)
+        html += op(
+          "duty",
+          job.step
+            ? t("Auftrag abschließen · +2 XP", "Finish mission · +2 XP")
+            : name(contracts[p.role] || contracts[0]).split(" · ")[0] +
+                t(" sichern", " · collect"),
+          job.step,
+        );
+      if (job.step === 1 && job.slot !== i && !moving)
+        html += button(
+          "go" + job.slot,
+          t("Abgeben → ", "Deliver → ") + partName(job.slot),
+        );
       if (p.role !== 6)
         html += control(
           "ability",
@@ -629,6 +719,55 @@ export function panelRun(s, p, partName) {
         " · 30 CR</p>";
     }
     if (tab === 3) {
+      const task = assignment(s, p);
+      const nearby = Object.values(s.crew).filter(
+        (q) => q !== p && q.life !== 0 && i >= 0 && at(s, q) === i,
+      );
+      html +=
+        "<p>✦ " +
+        name(classes[p.role || 0]) +
+        " · " +
+        name(contracts[p.role] || contracts[0]) +
+        " " +
+        task.step +
+        "/2 · +2 XP · +15 CR</p>";
+      if (task.step < 2) {
+        const here = i === task.slot && !p.path?.length;
+        const label = task.step
+          ? t("Daten übergeben", "Deliver data")
+          : t("Daten sichern", "Collect data");
+        html += here
+          ? offline(s, i)
+            ? t("Erst reparieren", "Repair first")
+            : op("duty", label, task.step)
+          : button(
+              "go" + task.slot,
+              "→ " + partName(task.slot) + " · " + label,
+            );
+      } else html += "✓ " + t("Abgeschlossen", "Complete");
+      if (
+        nearby.length &&
+        !(p.support > s.time) &&
+        !p.path?.length &&
+        !offline(s, i)
+      )
+        html += op(
+          "support",
+          t(
+            "Team im Raum · +25 Leben, −10 s Abklingzeit",
+            "Room team · +25 health, −10 s cooldown",
+          ) + cool(p.support),
+        );
+      html +=
+        "<p>" +
+        reputation(r) +
+        "</p><small>" +
+        t(
+          "Ab +2 pro Sprung · Wacht +12 Schild, Bund +1 Essen, Freibeuter +1 Schrott. Ab −2 greift ein Jäger an.",
+          "At +2 each jump · Watch +12 shield, Guild +1 food, Corsairs +1 scrap. At −2 a fighter attacks.",
+        ) +
+        "</small>";
+
       html +=
         "<p>XP " + (p.xp || 0) + " · " + name(classes[p.role || 0], 2) + "</p>";
       if (level)

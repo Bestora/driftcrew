@@ -6,6 +6,12 @@ Arbeitstitel für ein kooperatives Browser-Spiel. Ein Spieler öffnet die Seite 
 
 ## So fliegt ihr
 
+- **Bosskampf** – Bei 68 % halten zwei Relais die Panzerung aktiv. Koppelt beide innerhalb von 18 Sekunden für neun Sekunden doppelten Laserschaden. Das geht auch allein. Bei 32 % warnt das Radar fünf Sekunden vor einer Salve. An der Steuerung könnt ihr einer markierten Spur ausweichen.
+- **Crew** – Im Crew-Tab findet ihr euren freiwilligen Rollenauftrag. Holt die Daten ab und bringt sie zum Zielraum für 2 XP, 15 CR und einen Rollenbonus. Im selben Raum könnt ihr andere heilen und die Wartezeit ihrer Fähigkeit verkürzen.
+- **Notruf** – Ab Sektor 4 wählt ihr einen Partner. Eure Entscheidungen verändern die folgenden Kapitel bis Sektor 19 der Kampagne. Ab +2 Ruf liefert die jeweilige Fraktion bei Ankunft Schild, Essen oder Schrott. Bei −2 oder weniger erwartet euch ein Jäger.
+- **Fracht** – Die Werft handelt mit Erz, Serum und Schwarzglas. Die Karte zeigt die Verkaufspreise nach dem nächsten Flug. Grenzkontrollen ziehen Schwarzglas ein. Beim Schmuggel beträgt das Verlustrisiko 50 %, mit Schmuggler 20 %.
+- **Startpakete** – Nach 2, 4 und 8 geschafften Sektoren in einem Flug könnt ihr im selben Browser Schrott, Essen oder eine Eskortdrohne als Starthilfe wählen. Im Tagesflug sind die Pakete deaktiviert.
+
 - **Nächster Schritt** – Oben steht, was gerade ansteht. Tippt auf das Ziel, um hinzulaufen. Bei der Ankunft wechselt die Taste zur passenden Aktion, etwa „Alien vertreiben“. Bei einem Leck führt sie über die Werkstatt zum Ersatzteil. Über die Zahl rechts könnt ihr andere Einsätze wählen. Das violette Bonusspiel ist freiwillig.
 
 - **Einstieg** – Probiert einen Kurzflug mit Abfangjäger und zwei NPCs. Der Host startet am Steuer. Klickt oder tippt auf eine der fünf Radarspuren zum Ausweichen. Am Laser feuert derselbe Klick in die gewählte Spur. Auch die Pfeiltasten ↑ und ↓ funktionieren. Die Leertaste feuert erneut. Zielt bei Bossen auf den hellen Kern.
@@ -29,6 +35,12 @@ Arbeitstitel für ein kooperatives Browser-Spiel. Ein Spieler öffnet die Seite 
 - **Routenkarte** von unten nach oben lesen. Orange zeigt den bisherigen Weg, Türkis die nächsten Sprungziele. Abgedunkelte Ziele sind gesperrt. Auf dem PC zeigt die Maus über einem Ziel die danach noch erreichbaren Wege. Die erste Wahl der Crew zählt.
 
 ## How to play
+
+- **Boss fights** – At 68% health, link both armor relays within 18 seconds to double laser damage for nine seconds. Solo players can visit them in sequence. At 32%, watch radar for a five-second volley warning. Pick a safe lane at the helm.
+- **Crew** – Open Crew for an optional role mission. Deliver the data for 2 XP, 15 CR and a role bonus. In the same room you can heal teammates and shorten their ability cooldowns.
+- **Distress call** – Pick an ally from sector 4. Decisions shape later chapters through campaign sector 19. At +2 reputation a faction supplies shields, food or scrap on arrival. At −2 or below a fighter awaits.
+- **Cargo** – Trade ore, serum and Blackglass in the shipyard. The map shows sale prices after your next flight. Inspections confiscate Blackglass. Smuggling risks losing it with a 50% chance, reduced to 20% with a smuggler.
+- **Starting kits** – Clear 2, 4 or 8 sectors in one run to unlock scrap, food or an escort drone in this browser. Kits are disabled in daily runs.
 
 - **Next step** – The top bar shows the current objective. Tap the destination to walk there, then use the same button to act, for example to repel an alien. For breaches it guides you via the workshop for a spare. Select the number on the right to see other jobs. Purple bonus games are optional.
 

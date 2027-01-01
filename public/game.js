@@ -83,6 +83,8 @@ export function act(s, id, a) {
       for (const p of Object.values(crew))
         Object.assign(p, {
           xp: 0,
+          support: 0,
+          duty: null,
           perks: [],
           life: undefined,
           part: false,

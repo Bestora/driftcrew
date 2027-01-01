@@ -91,3 +91,19 @@ Grenzkontrolle|Border inspection|Kontrolle zulassen|Allow inspection|Schmuggeln 
 Das Wurmloch öffnen?|Open the wormhole?|Springen · Beute auslassen|Jump · skip loot|Kurs halten|Hold course
 Die Mutter ruft|The mother calls|Zurückgeben · Relikt|Return · relic|Behalten · Angriff|Keep · attack
 Relikt bergen|Claim a relic`);
+stories.push(
+  ...entries(`
+Ein Notruf aus dem blinden Sektor. Wem gebt ihr den Schlüssel?|A distress call from the blind sector. Who gets the key?|Wacht · Schild voll|Watch · full shield|Bund · +3 Essen|Guild · +3 food|Freibeuter · +45 CR|Corsairs · +45 CR
+Die Wacht findet leere Rettungskapseln. Das Log ist versiegelt.|The Watch finds empty escape pods. The log is sealed.|Log öffnen · Wacht +1, +3 Schrott|Open log · Watch +1, +3 scrap|Schweigen · Wacht −1, +80 CR|Stay silent · Watch −1, +80 CR
+Der Bund empfängt Stimmen aus einer stillgelegten Mine.|The Guild hears voices inside an abandoned mine.|Schacht öffnen · Bund +1, +3 Schrott|Open shaft · Guild +1, +3 scrap|Position verkaufen · Bund −1, +80 CR|Sell position · Guild −1, +80 CR
+Die Freibeuter finden den Sender in einem gestohlenen Frachter.|The Corsairs find the transmitter aboard a stolen freighter.|Frachtraum öffnen · Freibeuter +1, +3 Schrott|Open hold · Corsairs +1, +3 scrap|Schiff verkaufen · Freibeuter −1, +80 CR|Sell ship · Corsairs −1, +80 CR
+Die Spur führt zu einer Kolonie ohne Sonnenlicht.|The trail leads to a sunless colony.|Leuchtfeuer setzen · Bund +1, +3 Essen|Light beacon · Guild +1, +3 food|Koordinaten handeln · Freibeuter +1, +65 CR|Trade coordinates · Corsairs +1, +65 CR
+Euer Käufer wird vermisst. Sein Schiff treibt im Eis.|Your buyer is missing. Their ship drifts in the ice.|Notsignal senden · Bund +1, +3 Essen|Send beacon · Guild +1, +3 food|Wrack verkaufen · Freibeuter +1, +65 CR|Sell wreck · Corsairs +1, +65 CR
+Das Leuchtfeuer lockt zwei Flotten an.|Two fleets answer the beacon.|Waffenruhe · Wacht +1, Schild voll|Truce · Watch +1, full shield|Hinterhalt · Freibeuter +1, Laser +1|Ambush · Corsairs +1, laser +1
+Die Käufer blockieren das Sprungtor.|The buyers blockade the jump gate.|Durchflug aushandeln · Wacht +1, Schild voll|Negotiate passage · Watch +1, full shield|Blockade brechen · Freibeuter +1, Laser +1|Break through · Corsairs +1, laser +1
+Die Waffenruhe hält. Eine Fähre steckt im Sperrgebiet fest.|The truce holds. A ferry is stranded in the exclusion zone.|Evakuieren · Bund +1, +4 Essen|Evacuate · Guild +1, +4 food|Grenze sichern · Wacht +1, +5 Schrott|Guard border · Watch +1, +5 scrap
+Nach dem Gefecht ruft ein Lazarettschiff um Hilfe.|After the battle a hospital ship calls for help.|Patienten bergen · Bund +1, +4 Essen|Rescue patients · Guild +1, +4 food|Trümmer räumen · Wacht +1, +5 Schrott|Clear debris · Watch +1, +5 scrap
+Die Geretteten kennen den Ursprung des Notrufs.|The survivors know the source of the distress call.|Zeugen schützen · Partner +1, Relikt|Protect witnesses · ally +1, relic|Daten verkaufen · Partner −1, +150 CR|Sell data · ally −1, +150 CR
+Im Schrott liegt der erste Sender. Eure Partner fordern ihn zurück.|The original transmitter lies in the debris. Your allies want it back.|Zurückgeben · Partner +1, Relikt|Return it · ally +1, relic|Versteigern · Partner −1, +150 CR|Auction it · ally −1, +150 CR
+Der Notruf war euer eigenes Echo aus der Zukunft.|The distress call was your own echo from the future.|Konvoi · Schild voll, Finale mit Eskorte|Convoy · full shield, escort in finale|Alleingang · Laser +2|Go alone · laser +2`),
+);

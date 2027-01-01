@@ -206,6 +206,12 @@ test("All boss abilities activate, the secret encounter requires both story flag
     r.zones[9][1] = 1;
     enter(s);
     assert.equal(r.boss.kind, 5);
+    while (s.phase === "decision")
+      op(
+        s,
+        "vote",
+        r.choice.options.find((i) => valid(s, i)),
+      );
     r.boss.kind = kind;
     r.boss.next = 0;
     r.boss.hp = r.boss.max / 2;
@@ -421,4 +427,112 @@ test("Relay sequence, timed volley and safe lane", () => {
   b.strike = 0;
   tick(s, 0.1);
   assert.ok(s.hit > s.time);
+});
+import {
+  assignment,
+  chapter,
+  consequence,
+  quote,
+  manifest,
+} from "./public/frontier.js";
+test("Trading preserves old cargo, limits capacity, and enforces customs", () => {
+  const s = launch(1, 3),
+    r = s.run;
+  s.phase = "dock";
+  s.credits = 500;
+  r.goods = 1;
+  r.completed = 1;
+  const price = quote(r, 2);
+  op(s, "load", 2);
+  op(s, "load", -1);
+  assert.deepEqual(manifest(r), [1, 0, 1]);
+  assert.equal(s.credits, 500 - price);
+  op(s, "unload", 2);
+  assert.equal(s.credits, 498);
+  for (let i = 0; i < 6; i++) op(s, "load", 2);
+  assert.equal(r.goods, 4);
+  consequence(s, 6, 0, () => 0);
+  assert.equal(r.goods, 1);
+  assert.deepEqual(manifest(r), [1, 0, 0]);
+});
+test("Distress signal follows partner and decisions, allies help on arrival", () => {
+  for (let partner = 0; partner < 3; partner++) {
+    const s = launch(2),
+      r = s.run;
+    r.queue = [];
+    chapter(s, 4);
+    assert.equal(r.queue.shift(), 10);
+    consequence(s, 10, partner);
+    chapter(s, 6);
+    assert.equal(r.queue.shift(), 11 + partner);
+    consequence(s, 11 + partner, 0);
+    assert.equal(r.fame[partner], 2);
+    const before = [(s.shield = 0), r.food, r.scrap];
+    chapter(s, 8);
+    assert.equal(r.queue.shift(), 14);
+    assert.ok([s.shield, r.food, r.scrap][partner] > before[partner]);
+    consequence(s, 14, 1);
+    chapter(s, 10);
+    assert.equal(r.queue.shift(), 17);
+  }
+});
+test("Role dispatch requires both stations and pays once, support has cooldown", () => {
+  const s = launch(),
+    p = s.crew.host;
+  s.run.haz = [];
+  s.broken = [];
+  const cr = s.credits;
+  op(s, "duty", 1);
+  assert.equal(assignment(s, p).step, 0);
+  op(s, "duty", 0);
+  const slot = assignment(s, p).slot;
+  assert.notEqual(slot, 8);
+  Object.assign(p, center(slot));
+  op(s, "duty", 1);
+  op(s, "duty", 1);
+  assert.equal(s.credits, cr + 15);
+  assert.equal(p.xp, 2);
+  assert.equal(s.boost, s.time + 12);
+  s.crew.friend = { ...center(slot), life: 30, cool: s.time + 20 };
+  op(s, "support");
+  op(s, "support");
+  assert.equal(s.crew.friend.life, 55);
+  assert.equal(s.crew.friend.cool, s.time + 10);
+});
+test("Older runs can pick up the distress call without skipping its choices", () => {
+  const s = launch(2),
+    r = s.run;
+  r.queue = [];
+  chapter(s, 7);
+  assert.equal(r.queue.shift(), 10);
+  consequence(s, 10, 2);
+  chapter(s, 8);
+  assert.deepEqual(r.queue, [13]);
+});
+test("A route preview quotes the sale price after flying there", () => {
+  const s = launch(),
+    r = s.run;
+  r.completed = 1;
+  s.phase = "map";
+  s.offers = [1, 2, 3];
+  const col = [0, 1, 2].find((i) => reachable(s, i));
+  const expected = quote(r, 1, r.zones[1][col], 2) - 2;
+  send(s, "route", { col });
+  send(s, "skip");
+  assert.equal(s.level, 2);
+  r.completed = 2;
+  s.phase = "dock";
+  r.goods = 1;
+  r.freight = [0, 1, 0];
+  const before = s.credits;
+  op(s, "unload", 1);
+  assert.equal(s.credits - before, expected);
+});
+test("Daily runs exclude starting kits", () => {
+  for (const mode of [5, 1]) {
+    const s = fresh();
+    s.crew.host = { name: "Pilot", role: 0 };
+    send(s, "start", { expedition: true, mode, ship: 1, kit: 3 });
+    assert.equal(!!s.run.escort, mode !== 5);
+  }
 });
