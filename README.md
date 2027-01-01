@@ -6,21 +6,21 @@ Arbeitstitel für ein kooperatives Browser-Spiel. Ein Spieler öffnet die Seite 
 
 ## So fliegt ihr
 
-- **1 · Steuer** – Pfeilfolge eingeben. Damit legt ihr den nächsten Streckenabschnitt fest. Der Pfeil beim Kurs zeigt das bereits programmierte Ziel.
-- **2 · Laser** – Bei Asteroiden drei Ziele anklicken. Ohne Ziel verfällt die Salve.
-- **3 · Schild** – Leertaste drücken, wenn der Zeiger im grünen Feld steht.
-- **Reparaturen** – Durchschläge beschädigen die Hülle und legen ein zufälliges Bauteil lahm. Auf die rote Meldung klicken und die Pfeile nachspielen. Das stellt die Funktion und bis zu zehn Punkte Hülle wieder her.
-- **Werft** – Nach jedem der ersten vier Sektoren ein Modul wählen und an einem Plus andocken. Die erste Platzierung gilt für alle. Schafft fünf Sektoren, bevor die Hülle auf null sinkt.
+- **Am PC** mit WASD laufen und mit E die Konsole öffnen. Alternativ einen Raum auf der Karte anklicken oder die Tasten 1 bis 5 benutzen. Über „Handy“ koppelt ihr ein zweites Gerät für die Aufgaben.
+- **Auf der Couch** am Fernseher „Nur TV“ wählen. Alle scannen den gemeinsamen QR-Code neben „Link kopieren“, geben einen Namen ein und wählen ihre Figur. Antippen eines Raums bewegt die Figur dorthin. Die Aktionstaste öffnet die Aufgabe.
+- **An Bord** am Steuer Schub programmieren, mit dem Laser Asteroiden abschießen und den Schild laden. Im Antrieb gibt es einen zeitweisen Geschwindigkeitsbonus, in der Werkstatt repariert ihr die Hülle. Defekte direkt im betroffenen Raum beheben.
+- **Charaktere** erhalten pro abgeschlossener Aufgabe einen Erfahrungspunkt. Alle vier Punkte steigt die gewählte Fähigkeit bis Level 5. Skins und Accessoires sind kosmetisch.
+- **Reise** durch fünf Sektoren mit zufälligen Ereignissen. Der Crew-Auftrag pro Sektor bringt 30 Credits, ein gelöstes Ereignis 15. Zwischen den Etappen wählt ihr eine Route, könnt gegebenenfalls handeln und dockt eines von drei Modulen an. Die erste Auswahl gilt für alle. Ein neuer Versuch setzt die Fähigkeiten und die gemeinsame Kasse zurück.
 
 ## How to play
 
-One player opens the page, copies the crew link and keeps the host tab active. Everyone can play on their own computer. Switch languages in the header.
+One player opens the page, copies the crew link and keeps the host tab active. Switch languages in the header.
 
-- **1 · Helm** – Type the arrow pattern to queue travel. The course arrow shows the queued destination.
-- **2 · Laser** – Click three targets while an asteroid is incoming.
-- **3 · Shield** – Press Space when the marker is green.
-- **Repairs** – Hits that penetrate the shield disable a random part. Click the red warning and enter the arrows to restore the part and up to ten hull points.
-- **Shipyard** – Pick an upgrade and click a plus to attach it. First placement counts. Survive five sectors.
+- **PC** – Use WASD to move, E to interact, or click a room or press 1–5 to walk there. Pair a phone with the Phone button to do tasks on a second device.
+- **Couch co-op** – Select TV only. Scan the shared QR code next to Copy link on each phone. Pick a character, tap a room and use the action button to work there.
+- **Stations** – Plot the course at the helm, shoot incoming asteroids, charge shields, boost the engine and restore hull points in the workshop. Fix damaged rooms on site.
+- **Progression** – Completing tasks upgrades your role every four points up to level 5. Accessories and skins are cosmetic.
+- **Voyage** – Survive five sectors, resolve events and earn credits through crew quests. Choose a route, shop at trading hubs or roaming merchants, then attach one of three modules. The first selection counts. A new run resets skills and the shared wallet.
 
 ## Entwicklung / Development
 
@@ -35,7 +35,7 @@ npm run online  # temporärer Cloudflare-Tunnel
 
 Den im Terminal als „Brücke“ ausgegebenen Link nur auf dem Host öffnen. Erst wenn der Tunnel steht, „Link kopieren“ im Spiel verwenden. Alle mit dem Crew-Link können mitspielen. Strg+C beendet den Server und den Tunnel.
 
-Changes under public/ reload connected dev clients. The host tab keeps the game in sessionStorage. Unfinished input sequences reset. Restart after editing dev.js. Each restart creates new links. The tunnel exposes the browser build and game socket only.
+Changes under public/ boot a candidate in a hidden frame on each connected dev client. Failed imports or startup errors leave the current game running. Updates wait for the current puzzle or QR dialog to close, then copy the latest state before switching. The host tab also keeps the game in sessionStorage. Changes to the dev shell (boot.js and live.js) require a tab refresh. Restart after editing dev.js. Each restart creates new links. The tunnel exposes the browser build and game socket only.
 
 ## GitHub Pages
 

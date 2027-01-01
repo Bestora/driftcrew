@@ -1,3 +1,18 @@
+import { deck, avatar } from "./deck.js";
+import { roles, skins, gear, rank, market, goods } from "./trade.js";
+import { jobs, scenarios, reachable } from "./routes.js";
+import { at, stations, allowed, input } from "./walk.js";
+const lang = english ? 1 : 0;
+const pick = (x) => x[lang];
+let tv = sessionStorage.tv === "yes",
+  opened = false;
+const outfit = () => ({
+  role: +(localStorage.role || 0),
+  skin: +(localStorage.skin || 0),
+  gear: +(localStorage.gear || 0),
+});
+import { panel } from "./tasks.js";
+const txt = (de, en) => (english ? en : de);
 import { tr, english } from "./lang.js";
 document.documentElement.lang = english ? "en" : "de";
 document.querySelector("#full").setAttribute("aria-label", tr("Vollbild"));
@@ -5,19 +20,28 @@ document.querySelector("#lang").textContent = english ? "DE" : "EN";
 document.querySelector("#lang").onclick = () => {
   save();
   localStorage.language = english ? "de" : "en";
-  location.reload();
+  window.reloadGame ? window.reloadGame() : location.reload();
 };
 import { fresh, act, tick, parts, bonus, slots } from "./game.js";
 import { draw } from "./art.js";
 import { renderSVG } from "./lib/vendor/uqr.js";
 const $ = (q) => document.querySelector(q),
   ui = $("#ui"),
-  hash = location.hash.slice(1),
-  host = window.dev ? hash.startsWith("host-") : !hash;
+  [hash, owner, pairKey] = (window.roomHash ?? location.hash)
+    .slice(1)
+    .split("~"),
+  pad = !!(owner && pairKey),
+  host = !pad && (window.dev ? hash.startsWith("host-") : !hash);
 const remember = (k, v) => (sessionStorage[k] ??= v);
 const id = host ? "host" : remember("player", crypto.randomUUID());
+const pairToken = remember("pairToken", crypto.randomUUID());
+const keys = new Map();
+document.body.classList.toggle("pad", pad);
 const code = host ? remember("room", crypto.randomUUID()) : hash;
-let link = location.href.split("#")[0] + "#" + code,
+let link =
+    (window.dev ? parent.location.href : location.href).split("#")[0] +
+    "#" +
+    code,
   send = () => {},
   online = false,
   last = 0,
@@ -25,16 +49,32 @@ let link = location.href.split("#")[0] + "#" + code,
 let s = host
   ? JSON.parse(sessionStorage["save" + hash] || "null") || fresh()
   : null;
-let name = sessionStorage.nick || (host ? tr("Kapitän") : ""),
+if (window.savedGame?.s) {
+  s = structuredClone(window.savedGame.s);
+  opened = window.savedGame.opened;
+}
+if (s && !s.map) {
+  const n = fresh();
+  s = {
+    ...n,
+    ...s,
+    tasks: [...s.tasks, 0, 0].slice(0, 5),
+    offers: [0, 1, 2],
+    due: s.time + 10,
+  };
+}
+let name = pad ? "pad" : sessionStorage.nick || (host ? tr("Kapitän") : ""),
   station = +(sessionStorage.station || 0),
   part = 0,
-  step = 0,
-  signature = "",
-  pending = 0,
-  task = "",
-  repair = -1;
-const labels = [tr("Steuer"), "Laser", tr("Schild")],
-  base = [8, 6, 7],
+  signature = "";
+const labels = [
+    tr("Steuer"),
+    "Laser",
+    tr("Schild"),
+    txt("Antrieb", "Engine"),
+    txt("Werkstatt", "Workshop"),
+  ],
+  base = stations,
   crewColors = [
     "#ff995d",
     "#52e2d5",
@@ -49,17 +89,23 @@ const esc = (x) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
-const pilot = () => ({ id, name, station });
+const pilot = () =>
+  pad
+    ? { id, owner, pairKey, station }
+    : { id, name, station, pairToken, ...outfit() };
+function paired(p) {
+  return p?.phone && s.stamp - p.phone < 7000;
+}
 function receive(m) {
-  if (m.link) {
+  if (window.dev && m.link) {
     link = m.link;
     signature = "";
     online = true;
   }
   if (m.ok) online = true;
-  if (m.reload) {
+  if (window.dev && m.reload) {
     save();
-    location.reload();
+    window.reloadGame ? window.reloadGame() : location.reload();
   }
   if (!host && m.state && m.state.stamp > stamp) {
     last = Date.now();
@@ -67,22 +113,56 @@ function receive(m) {
     stamp = s.stamp;
   }
   if (host && m.action) {
-    const { id, name, station } = m.action;
+    const { id, name, station, owner, pairKey, pairToken } = m.action;
+    if (owner) {
+      const p = s.crew[owner];
+      if (!p || !pairKey || keys.get(owner) !== pairKey || !base[station])
+        return;
+      p.phone = Date.now();
+      p.mobileStation = station;
+      if (
+        ["solve", "repair", "event"].includes(m.action.type) &&
+        allowed(s, p, m.action)
+      )
+        act(s, owner, m.action);
+      return;
+    }
     if (
       typeof id !== "string" ||
       !/^[a-f0-9-]{36}$/.test(id) ||
       typeof name !== "string" ||
       !name.trim() ||
-      ![0, 1, 2].includes(station)
+      !base[station]
     )
       return;
     if (!s.crew[id] && Object.keys(s.crew).length >= 8) return;
-    s.crew[id] = { name: name.slice(0, 16), station, seen: Date.now() };
-    act(s, id, m.action);
+    keys.set(id, pairToken);
+    s.crew[id] = {
+      ...s.crew[id],
+      name: name.slice(0, 16),
+      station,
+      seen: Date.now(),
+    };
+    const p = s.crew[id];
+    if (s.phase === "lobby" || p.role == null)
+      for (const [key, options] of Object.entries({
+        role: roles,
+        skin: skins,
+        gear,
+      })) {
+        const n = m.action[key];
+        p[key] = Number.isInteger(n) && options[n] ? n : 0;
+      }
+    input(s, p, m.action);
+    if (allowed(s, p, m.action)) act(s, id, m.action);
   }
 }
+let retired = false,
+  socket;
 function connect() {
-  const ws = new WebSocket(location.origin.replace("http", "ws"));
+  const ws = (socket = new WebSocket(
+    parent.location.origin.replace("http", "ws"),
+  ));
   ws.onopen = () => {
     send = (m) => {
       if (ws.readyState === 1) ws.send(JSON.stringify(m));
@@ -93,16 +173,17 @@ function connect() {
   ws.onmessage = (e) => receive(JSON.parse(e.data));
   ws.onclose = () => {
     online = false;
-    setTimeout(connect, 1600);
+    if (!retired) setTimeout(connect, 1600);
   };
 }
 function hello() {
   if (!host && name) send({ action: pilot() });
 }
 function save() {
-  if (host) sessionStorage["save" + hash] = JSON.stringify(s);
+  if (host && !window.preview && !retired)
+    sessionStorage["save" + hash] = JSON.stringify(s);
 }
-if (window.dev && hash) connect();
+if (window.dev && hash && !window.preview) connect();
 else if (!window.dev) {
   const channel = new BroadcastChannel("driftcrew-" + code);
   channel.onmessage = (e) => receive(e.data);
@@ -123,21 +204,34 @@ addEventListener("pagehide", save);
 function action(type, data = {}) {
   const a = { ...pilot(), type, turn: s.turn, ...data };
   if (host) {
-    act(s, id, a);
+    input(s, s.crew[id], a);
+    if (allowed(s, s.crew[id], a)) act(s, id, a);
     save();
   } else send({ action: a });
-  step = 0;
-  signature = "";
+
   render();
 }
 let prev = performance.now(),
   pub = 0;
 setInterval(() => {
+  if (window.preview || retired) return;
   let now = performance.now();
   if (host) {
-    s.crew.host = { name, station, seen: Date.now() };
+    keys.set("host", pairToken);
+    if (tv) delete s.crew.host;
+    else
+      s.crew.host = {
+        ...s.crew.host,
+        name,
+        station,
+        ...outfit(),
+        seen: Date.now(),
+      };
     for (let [k, v] of Object.entries(s.crew))
-      if (Date.now() - v.seen > 15000) delete s.crew[k];
+      if (Date.now() - v.seen > 15000) {
+        delete s.crew[k];
+        keys.delete(k);
+      }
     tick(s, Math.min(0.5, (now - prev) / 1000));
     if (now - pub > (window.dev ? 105 : 350)) {
       s.stamp = Date.now();
@@ -147,6 +241,7 @@ setInterval(() => {
     }
   }
   prev = now;
+  if (pressed.size && now - lastMove > 180) motion();
   $("#status").textContent = host
     ? online
       ? "ONLINE"
@@ -180,7 +275,7 @@ function roster() {
             ? k === "host"
               ? "HOST"
               : tr("BEREIT")
-            : labels[p.station]) +
+            : pick(roles[p.role] || roles[0]) + " · Lv " + rank(p)) +
           "</small></div>",
       )
       .join("")
@@ -237,6 +332,14 @@ function scene() {
   );
 }
 function cockpit() {
+  if (pad && s.phase !== "flight")
+    return (
+      "<h2>" +
+      esc(s.crew[owner]?.name || "…") +
+      "</h2><p>" +
+      txt("Gekoppelt. Weiter am PC.", "Paired. Continue on your PC.") +
+      "</p>"
+    );
   if (s.phase === "lobby")
     return (
       '<small class="accent">' +
@@ -245,21 +348,28 @@ function cockpit() {
       tr("Deine Crew") +
       "</h2>" +
       invite() +
+      (host
+        ? btn("tv", (tv ? "✓ " : "") + txt("Nur TV", "TV only"), "text")
+        : "") +
+      (!(host && tv) ? wardrobe() : "") +
       roster() +
       btn("rename", tr("Namen ändern"), "text") +
       (host
         ? btn("start", "" + tr("Flug starten") + " &nbsp; →", "primary wide")
         : "<p>" + tr("Warte auf den Start …") + "</p>")
     );
-  if (s.phase === "dock")
+  if (s.phase === "map") return destinations();
+  if (s.phase === "dock") {
+    if (!s.offers.includes(part)) part = s.offers[0];
     return (
+      shop() +
       '<small class="accent">' +
       tr("WERFT") +
       "</small><h2>" +
       tr("Modul andocken") +
       '</h2><div class="grid">' +
-      parts
-        .map((p, i) => btn("part" + i, tr(p), i === part ? "active" : ""))
+      s.offers
+        .map((i) => btn("part" + i, tr(parts[i]), i === part ? "active" : ""))
         .join("") +
       "</div><p>" +
       tr(bonus[part]) +
@@ -281,6 +391,7 @@ function cockpit() {
       ) +
       "</p>"
     );
+  }
   if (s.phase !== "flight")
     return (
       "<h2>" +
@@ -299,36 +410,22 @@ function cockpit() {
           )
         : "<p>" + tr("Warte auf den Host …") + "</p>")
     );
-  return (
-    '<div class="tabs">' +
-    labels
-      .map((l, i) =>
-        btn(
-          "station" + i,
-          i + 1 + " " + l,
-          station === i && repair < 0 ? "active" : "",
-        ),
-      )
-      .join("") +
-    "</div>" +
-    (s.broken.length
-      ? '<div class="damage">' +
-        s.broken
-          .map((x) =>
-            btn(
-              "fix" + x,
-              "⚠ " + partName(x) + " " + tr("reparieren") + "",
-              "bad",
-            ),
-          )
-          .join("") +
-        "</div>"
-      : "") +
-    '<div id="task"></div>' +
-    roster()
-  );
 }
 function render() {
+  const connected = s && paired(s.crew[pad ? owner : id]);
+  $("#pair").textContent =
+    pad || !name || (host && tv) || (!hash && !host)
+      ? ""
+      : (connected ? "✓ " : "") + txt("Handy", "Phone");
+  if (connected && $("#pairDialog")) $("#pairDialog").remove();
+  if (pad && !connected) {
+    ui.innerHTML =
+      '<section class="card join">' +
+      txt("Verbinde mit deinem PC …", "Connecting to your PC …") +
+      "</section>";
+    signature = "";
+    return;
+  }
   if (!host && (!name || !hash)) {
     if (!$("#nick"))
       ui.innerHTML =
@@ -354,20 +451,46 @@ function render() {
       '<div class="card join">' + tr("Warte auf die Brücke …") + "</div>";
     return;
   }
-  if (!s.broken.includes(repair)) repair = -1;
+  if (!host && !pad && !s.crew[id] && Object.keys(s.crew).length >= 8) {
+    ui.innerHTML =
+      '<section class="card join">' +
+      txt("Crew voll", "Crew full") +
+      "</section>";
+    signature = "";
+    return;
+  }
+  document.body.classList.toggle("flight", s.phase === "flight");
+  if (s.phase === "flight") {
+    flight();
+    return;
+  }
+  opened = false;
+  pressed.clear();
+
   const sig = JSON.stringify([
     s.phase,
     s.level,
-    Object.entries(s.crew).map(([k, p]) => [k, p.name, p.station]),
+    Object.entries(s.crew).map(([k, p]) => [
+      k,
+      p.name,
+      p.role,
+      p.skin,
+      p.gear,
+      paired(p),
+    ]),
     station,
     part,
-    repair,
+
     s.broken,
+    s.credits,
+    s.stock,
+    tv,
+    outfit(),
   ]);
   if (signature !== sig) {
     signature = sig;
     ui.innerHTML =
-      scene() +
+      (s.phase === "map" && !pad ? starMap() : scene()) +
       '<section class="card">' +
       cockpit() +
       "</section>" +
@@ -405,88 +528,11 @@ function render() {
             : tr("Flugbahn frei")
         : "";
   }
-  if ($("#task")) showTask();
 }
-const arrows = ["←", "↑", "↓", "→"];
-function sequence() {
-  let n = (s.tasks[station] + 1) * 37 + s.turn * 71 + repair * 13;
-  return Array.from({ length: repair >= 0 ? 5 : 6 }, () => {
-    n = (n * 317 + 61) % 997;
-    return n % 4;
-  });
-}
-function showTask() {
-  let key = [s.turn, station, s.tasks[station], repair].join("/");
-  if (key !== task) {
-    task = key;
-    step = 0;
-    pending = 0;
-  }
-  let el = $("#task"),
-    token = key + "/" + step;
-  if (el.dataset.token === token) return;
-  el.dataset.token = token;
-  if (repair < 0 && s.broken.includes(base[station])) {
-    el.innerHTML =
-      "<h2>" +
-      tr("Station defekt") +
-      "</h2>" +
-      tr("Starte oben die Reparatur.") +
-      "";
-    return;
-  }
-  if (repair >= 0 || station === 0) {
-    el.innerHTML =
-      "<h2>" +
-      (repair >= 0 ? tr("Leitungen verbinden") : tr("Kurs setzen")) +
-      "</h2><p>" +
-      tr("Folge den Pfeilen von links nach rechts.") +
-      '</p><div class="seq">' +
-      sequence()
-        .map(
-          (n, i) =>
-            '<b class="' +
-            (i < step ? "done" : i === step ? "next" : "") +
-            '">' +
-            arrows[n] +
-            "</b>",
-        )
-        .join("") +
-      '</div><div class="keys">' +
-      arrows.map((n, i) => btn("key" + i, n)).join("") +
-      "</div>";
-  } else if (station === 1) {
-    let target = (s.tasks[1] * 5 + step * 7 + 4) % 9;
-    el.innerHTML =
-      "<h2>" +
-      tr("Laser ausrichten") +
-      "</h2><p>" +
-      tr("Triff die drei Ziele mit der Maus.") +
-      " " +
-      step +
-      ' / 3</p><div class="aim">' +
-      Array.from({ length: 9 }, (_, i) =>
-        btn(
-          i === target ? "fire" : "miss",
-          i === target ? "◎" : "·",
-          i === target ? "target" : "",
-        ),
-      ).join("") +
-      "</div>";
-  } else
-    el.innerHTML =
-      "<h2>" +
-      tr("Schild laden") +
-      "</h2><p>" +
-      tr("Stoppe den Zeiger im grünen Bereich.") +
-      '</p><div class="track"><i></i></div>' +
-      btn("charge", tr("Laden · Leertaste"), "wide");
-}
-const pos = () => 50 + 47 * Math.sin(performance.now() / 415);
 function animate(t) {
   if (s) draw(s, t);
-  let needle = $(".track i");
-  if (needle) needle.style.left = pos() + "%";
+  if ($("#deck")) deck($("#deck"), s, host && tv ? "" : id, partName, t);
+  if ($("#portrait")) avatar($("#portrait"), outfit(), t);
   requestAnimationFrame(animate);
 }
 requestAnimationFrame(animate);
@@ -496,29 +542,62 @@ function toast(msg) {
   clearTimeout(timeout);
   timeout = setTimeout(() => ($("#toast").textContent = ""), 1800);
 }
-function solve() {
-  if (Date.now() < pending) {
-    step = 0;
-    return;
-  }
-  pending = Date.now() + 650;
-  if (repair >= 0) action("repair", { slot: repair });
-  else action("solve", { seq: s.tasks[station] });
-}
 function handle(a) {
   let n = Number(a.slice(-1));
+  if (a === "tv") {
+    tv = !tv;
+    sessionStorage.tv = tv ? "yes" : "no";
+    signature = "";
+  }
+  if (a === "use") {
+    opened = !opened;
+    return render();
+  }
+  if (
+    a === "start" &&
+    tv &&
+    !Object.keys(s.crew).filter((k) => k !== "host").length
+  )
+    return toast(txt("Erst Crew einladen", "Invite crew first"));
+  if (a.startsWith("route")) return action("route", { col: n });
+  if (a.startsWith("buy")) return action("buy", { item: n });
+  if (a.startsWith("go")) return travel(+a.slice(2));
   if (a === "copy")
     navigator.clipboard.writeText(link).then(
       () => toast(tr("Crew-Link kopiert")),
       () => prompt(tr("Crew-Link"), link),
     );
+  if (a === "pair") {
+    if (window.dev && link.includes("127.0.0.1")) {
+      toast(txt("Internet-Tunnel fehlt", "Tunnel unavailable"));
+      return;
+    }
+    const d = document.createElement("dialog");
+    d.id = "pairDialog";
+    d.innerHTML =
+      "<h2>" +
+      txt("Handy koppeln", "Pair phone") +
+      "</h2>" +
+      renderSVG(link + "~" + id + "~" + pairToken) +
+      "<p>" +
+      txt(
+        "Mit deiner Handykamera scannen. Der PC bleibt deine Brücke.",
+        "Scan with your phone camera. Your PC stays on the bridge.",
+      ) +
+      "</p>" +
+      btn("close", tr("Schließen"), "wide");
+    document.body.append(d);
+    d.showModal();
+    d.oncancel = () => d.remove();
+  }
   if (a === "qr") {
     let d = document.createElement("dialog");
     d.innerHTML = renderSVG(link) + btn("close", tr("Schließen"), "wide");
     document.body.append(d);
     d.showModal();
+    d.oncancel = () => d.remove();
   }
-  if (a === "close") $("dialog").remove();
+  if (a === "close") $("dialog")?.remove();
   if (a === "rename") {
     let v = prompt(tr("Dein Name"), name)?.trim();
     if (v) {
@@ -530,30 +609,6 @@ function handle(a) {
   if (["pause", "start", "reset"].includes(a)) action(a);
   if (a.startsWith("part")) part = n;
   if (a.startsWith("slot")) action("build", { slot: Number(a.slice(4)), part });
-  if (a.startsWith("station")) {
-    sessionStorage.station = station = n;
-    repair = -1;
-    hello();
-  }
-  if (a.startsWith("fix")) repair = Number(a.slice(3));
-  if (a.startsWith("key") && (station === 0 || repair >= 0)) {
-    if (sequence()[step] === n) {
-      if (++step === sequence().length) solve();
-    } else {
-      step = 0;
-      toast(tr("Falsche Richtung"));
-    }
-  }
-  if (a === "fire" && ++step >= 3) {
-    if (!s.rocks.length) {
-      step = 0;
-      toast(tr("Kein Ziel in Reichweite"));
-    } else solve();
-  }
-  if (a === "charge" && station === 2 && repair < 0) {
-    if (Math.abs(pos() - 50) <= 15) solve();
-    else toast(tr("Daneben!"));
-  }
   render();
 }
 ui.onsubmit = (e) => {
@@ -569,21 +624,430 @@ document.onclick = (e) => {
   let a = e.target.closest("button")?.dataset.a;
   if (a && a !== "join") handle(a);
 };
-document.onkeydown = (e) => {
-  if (!name || s?.phase !== "flight" || e.repeat || $("dialog")) return;
-  let i = ["ArrowLeft", "ArrowUp", "ArrowDown", "ArrowRight"].indexOf(e.key);
-  if (i >= 0) {
-    e.preventDefault();
-    handle("key" + i);
-  }
-  if ("123".includes(e.key)) handle("station" + (Number(e.key) - 1));
-  if (e.code === "Space") {
-    e.preventDefault();
-    handle("charge");
-  }
-};
 $("#full").onclick = () =>
   document.fullscreenElement
     ? document.exitFullscreen()
     : document.documentElement.requestFullscreen();
 addEventListener("hashchange", () => location.reload());
+function wardrobe() {
+  const opts = (key, list) =>
+    '<select aria-label="' +
+    key +
+    '" data-setting="' +
+    key +
+    '">' +
+    list
+      .map(
+        (v, i) =>
+          '<option value="' +
+          i +
+          '" ' +
+          (i === outfit()[key] ? "selected" : "") +
+          ">" +
+          pick(v) +
+          "</option>",
+      )
+      .join("") +
+    "</select>";
+  return (
+    '<div class="wardrobe"><canvas id="portrait" width="48" height="48"></canvas><div>' +
+    opts("role", roles) +
+    opts("skin", skins) +
+    opts("gear", gear) +
+    "</div></div><small>" +
+    [
+      txt("Mehr Schub", "More thrust"),
+      txt("Bessere Reparaturen", "Better repairs"),
+      txt("Credits pro Abschuss", "Credits per shot"),
+      txt("Mehr Schild", "Extra shield"),
+    ][outfit().role] +
+    "</small>"
+  );
+}
+ui.onchange = (e) => {
+  const key = e.target.dataset.setting;
+  if (key) {
+    localStorage[key] = e.target.value;
+    hello();
+    render();
+  }
+};
+const marketName = (m) =>
+  [
+    txt("Freier Flug", "Open space"),
+    txt("Reisender Händler", "Travelling merchant"),
+    txt("Handelsstation", "Trading hub"),
+  ][m];
+function shop() {
+  return (
+    "<small>" +
+    marketName(market(s)) +
+    " · " +
+    s.credits +
+    ' CR</small><div class="stock">' +
+    s.stock
+      .map((i) => btn("buy" + i, pick(goods[i]) + " · " + goods[i][2] + " CR"))
+      .join("") +
+    "</div>"
+  );
+}
+function destinations() {
+  return (
+    '<small class="accent">' +
+    s.credits +
+    " CR</small><h2>" +
+    txt("Route wählen", "Choose route") +
+    "</h2>" +
+    s.map[s.level]
+      .map((type, i) => {
+        const v = scenarios[type];
+        return reachable(s, i)
+          ? btn(
+              "route" + i,
+              '<b style="color:' +
+                v[5] +
+                '">' +
+                v[6] +
+                " " +
+                pick(v) +
+                "</b><br>" +
+                v[2 + lang] +
+                "<br>✦ " +
+                marketName(s.markets[s.level][i]),
+              "choice",
+            )
+          : "";
+      })
+      .join("") +
+    "<p>" +
+    txt(
+      "Die erste Wahl gilt für alle.",
+      "The first choice sets the route for everyone.",
+    ) +
+    "</p>"
+  );
+}
+function starMap() {
+  let lines = "",
+    nodes = "";
+  for (let r = 0; r < 5; r++)
+    for (let j = 0; j < 3; j++) {
+      const x = 70 + j * 152,
+        y = 412 - r * 91,
+        v = scenarios[s.map[r][j]];
+      if (r === 0 && j !== 1) continue;
+      if (r < 4)
+        for (let k = 0; k < 3; k++)
+          if (Math.abs(k - j) <= 1)
+            lines +=
+              '<line x1="' +
+              x +
+              '" x2="' +
+              (70 + k * 152) +
+              '" y1="' +
+              y +
+              '" y2="' +
+              (y - 91) +
+              '" stroke="' +
+              (s.path[r] === j && s.path[r + 1] === k ? "#ff855a" : "#686c9b") +
+              '" stroke-dasharray="4 4"/>';
+      nodes +=
+        '<g transform="translate(' +
+        x +
+        " " +
+        y +
+        ')" opacity="' +
+        ((r < s.level && s.path[r] !== j) || (r === s.level && !reachable(s, j))
+          ? 0.35
+          : 1) +
+        '"><circle r="21" fill="#121a35" stroke="' +
+        (s.path[r] === j ? "#ff855a" : v[5]) +
+        '" stroke-width="3"/><text y="7" font-size="21" fill="' +
+        v[5] +
+        '">' +
+        v[6] +
+        '</text><text y="38" font-size="12" fill="white">' +
+        pick(v) +
+        (s.markets[r][j] ? " ✦" : "") +
+        "</text></g>";
+    }
+  return (
+    '<svg class="map" viewBox="0 0 446 462" text-anchor="middle">' +
+    lines +
+    nodes +
+    "</svg>"
+  );
+}
+const pressed = new Set();
+let lastMove = 0;
+function motion() {
+  lastMove = performance.now();
+  action("walk", {
+    dx: +pressed.has("d") - pressed.has("a"),
+    dy: +pressed.has("s") - pressed.has("w"),
+  });
+}
+function travel(slot) {
+  opened = false;
+  pressed.clear();
+  action("go", { slot });
+}
+ui.addEventListener("travel", (e) => travel(e.detail));
+document.onkeydown = (e) => {
+  if (
+    s?.phase !== "flight" ||
+    !name ||
+    pad ||
+    $("dialog") ||
+    (host && tv) ||
+    e.repeat
+  )
+    return;
+  const k = e.key.toLowerCase();
+  if (["w", "a", "s", "d"].includes(k)) {
+    opened = false;
+    pressed.add(k);
+    motion();
+  }
+  if (k === "e") handle("use");
+  if (k === "escape") {
+    opened = false;
+    render();
+  }
+  if (/^[1-5]$/.test(k)) travel(base[+k - 1]);
+};
+document.onkeyup = (e) => {
+  if (pressed.delete(e.key.toLowerCase())) motion();
+};
+window.onblur = () => {
+  if (pressed.size) {
+    pressed.clear();
+    motion();
+  }
+};
+function flight() {
+  const me = s.crew[pad ? owner : id],
+    room = at(s, me),
+    k = base.indexOf(room);
+  if (k >= 0) station = k;
+  const broken = s.broken.includes(room);
+  const emergency = s.event && scenarios[s.event.type][4] === k && !broken;
+  const can = broken || k >= 0;
+  if (!can) opened = false;
+  const active = can && (pad || opened);
+  const sig = JSON.stringify([
+    "flight",
+    room,
+    active,
+    s.turn,
+    s.broken,
+    s.event?.type,
+    s.mods,
+  ]);
+  if (signature !== sig) {
+    const prevTask = $("#console:not([hidden]) #task"),
+      prevLabel = $("#job")?.textContent;
+    signature = sig;
+    ui.innerHTML =
+      '<div class="bridge"><div class="telemetry"><b id="sector"></b><span id="health"></span><span id="shield"></span><span id="course"></span><b id="money"></b></div><div id="incident"></div><div class="viewport">' +
+      (!pad ? '<canvas id="deck"></canvas>' : "") +
+      '<div id="console" ' +
+      (active ? "" : "hidden") +
+      ' class="card">' +
+      (pad ? "" : btn("use", "×", "exit")) +
+      '<small id="job"></small><div id="task"></div></div></div>' +
+      (!pad && !(host && tv)
+        ? '<div class="controls"><div class="jump">' +
+          base
+            .concat(s.mods.map((m) => m.slot))
+            .map((slot, i) =>
+              btn(
+                "go" + slot,
+                (s.broken.includes(slot) ? "⚠ " : i < 5 ? i + 1 + " " : "") +
+                  partName(slot),
+                room === slot ? "active" : "",
+              ),
+            )
+            .join("") +
+          "</div>" +
+          (can
+            ? btn(
+                "use",
+                "E · " +
+                  (opened
+                    ? txt("Schließen", "Close")
+                    : broken
+                      ? txt("Reparieren", "Repair")
+                      : partName(room)),
+                "use",
+              )
+            : "") +
+          "</div>"
+        : "") +
+      '<div id="mission"></div><footer>' +
+      (!pad ? btn("qr", "QR") + btn("copy", tr("Link kopieren")) : "") +
+      (host ? btn("pause", "Ⅱ Pause") : "") +
+      "</footer></div>";
+    if (active && prevTask) {
+      $("#task").replaceWith(prevTask);
+      $("#job").textContent = prevLabel;
+    }
+  }
+  const q = s.quest;
+  $("#sector").textContent = tr("SEKTOR") + " 0" + s.level;
+  $("#health").textContent = "♥ " + tr("Hülle") + " " + s.hp;
+  $("#shield").textContent = "◈ " + tr("Schild") + " " + s.shield;
+  $("#course").textContent =
+    "➤ " +
+    Math.floor(s.dist) +
+    "% ↗ " +
+    Math.round(s.dist + s.thrust) +
+    "%" +
+    (s.boost > s.time ? " ⚡" : "");
+  $("#money").textContent = s.credits + " CR";
+  const v = s.event && scenarios[s.event.type];
+  const hazard = s.rocks.length
+    ? "☄ " + s.rocks.length + " · " + Math.ceil(s.rocks[0] - s.time) + "s  "
+    : "";
+  $("#incident").textContent =
+    hazard +
+    (v
+      ? v[6] +
+        " " +
+        pick(v) +
+        " · " +
+        v[2 + lang] +
+        " · " +
+        Math.ceil(s.event.until - s.time) +
+        "s"
+      : s.outcome?.until > s.time
+        ? s.outcome.success
+          ? "+15 CR"
+          : txt("Zeit abgelaufen", "Time up")
+        : s.broken.length
+          ? "⚠ " + s.broken.map(partName).join(" · ")
+          : txt("Steuer bedienen, um zu fliegen", "Use the helm to fly"));
+  $("#mission").textContent =
+    (me
+      ? me.name +
+        " · " +
+        pick(roles[me.role] || roles[0]) +
+        " Lv " +
+        rank(me) +
+        " · "
+      : "") +
+    txt("Auftrag", "Quest") +
+    " · " +
+    labels[q.k] +
+    " " +
+    q.n +
+    "/" +
+    q.goal +
+    " · " +
+    (q.n === q.goal ? "✓ " : "") +
+    "30 CR";
+  if (!active) return;
+  const taskEl = $("#task");
+  const key = [
+    room,
+    s.turn,
+    broken ? "repair" : emergency ? "event" : s.tasks[k],
+  ].join(":");
+  if (taskEl.dataset.key === key && taskEl.dataset.wait !== key) return;
+  taskEl.dataset.key = key;
+  const jobsByRoom = [
+    ["order", "tune"],
+    ["clean", "order"],
+    ["pump", "valve"],
+    ["valve", "pump"],
+    ["wires", "clean"],
+  ];
+  const kind = broken
+    ? ["wires", "valve", "clean", "tune", "pump", "order"][room % 6]
+    : emergency
+      ? jobs[s.event.type]
+      : jobsByRoom[k][s.tasks[k] % 2];
+  $("#job").textContent =
+    (broken ? "⚠ " : emergency ? "✦ " : "") +
+    partName(room) +
+    " · " +
+    (broken
+      ? txt("Reparatur", "Repair")
+      : emergency
+        ? pick(v)
+        : [
+            txt("Schub", "Thrust"),
+            "Laser",
+            tr("Schild"),
+            "Boost",
+            txt("Hülle +15", "Hull +15"),
+          ][k]);
+  const wait = () =>
+    !broken &&
+    !emergency &&
+    [
+      s.dist + s.thrust >= 99.999,
+      !s.rocks.length,
+      s.shield >= 60,
+      s.boost > s.time + 5,
+      s.hp >=
+        100 +
+          s.mods.filter((m) => m.type === 1 && !s.broken.includes(m.slot))
+            .length *
+            25,
+    ][k];
+  if (wait()) {
+    if (taskEl.dataset.wait === key) return;
+    taskEl.dataset.wait = key;
+    taskEl.innerHTML =
+      "<p>" +
+      [
+        txt("Kurs vollständig", "Course set"),
+        tr("Kein Ziel in Reichweite"),
+        txt("Schild voll", "Shield full"),
+        "Boost ✓",
+        txt("Hülle intakt", "Hull intact"),
+      ][k] +
+      "</p>";
+    return;
+  }
+  delete taskEl.dataset.wait;
+  const root = document.createElement("div");
+  taskEl.replaceChildren(root);
+  panel(root, kind, () => {
+    if (!root.isConnected || taskEl.dataset.key !== key) return;
+    const seq = s.tasks[k];
+    taskEl.innerHTML = '<h2 class="done">✓</h2>';
+    action(broken ? "repair" : emergency ? "event" : "solve", {
+      station: Math.max(0, k),
+      slot: room,
+      seq,
+    });
+    setTimeout(() => {
+      if (taskEl.dataset.key === key) taskEl.dataset.key = "";
+    }, 1200);
+  });
+}
+window.gameState = () => structuredClone({ s, opened, link, part });
+window.retire = () => {
+  retired = true;
+  socket?.close();
+};
+window.gameReady = (latest) => {
+  if (latest?.s) {
+    s = structuredClone(latest.s);
+    opened = latest.opened;
+    part = latest.part;
+    link = latest.link;
+  }
+  signature = "";
+  render();
+  if ($("#deck"))
+    deck($("#deck"), s, host && tv ? "" : id, partName, performance.now());
+  if ($("#ship")) draw(s, performance.now());
+  if ($("#portrait")) avatar($("#portrait"), outfit(), performance.now());
+  window.preview = false;
+  if (hash) connect();
+};
+render();
+

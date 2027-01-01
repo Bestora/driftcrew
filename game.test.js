@@ -19,7 +19,7 @@ test("Treffer, blockierte Station und Reparatur", () => {
   tick(s, 0.2);
   assert.equal(s.hp, 95);
   const slot = s.broken[0],
-    k = [8, 6, 7].indexOf(slot);
+    k = [8, 6, 7, 2, 12].indexOf(slot);
   solve(s, k);
   assert.equal(s.tasks[k], 0);
   act(s, "pilot", { type: "repair", turn: s.turn, slot });
@@ -47,7 +47,10 @@ test("Fünf Sektoren, vier Anbauten und Sieg", () => {
       solve(s, 1);
     }
     if (i === 4) break;
+    assert.equal(s.phase, "map");
+    act(s, "pilot", { type: "route", col: 1, turn: s.turn });
     assert.equal(s.phase, "dock");
+    s.offers = [i];
     act(s, "pilot", { type: "build", turn: s.turn, slot: 7, part: i });
     assert.equal(s.mods.length, i);
     act(s, "pilot", {
@@ -70,4 +73,47 @@ test("Schild verhindert Defekte und Laser räumt Asteroiden ab", () => {
   assert.equal(s.broken.length, 0);
   solve(s, 1);
   assert.deepEqual(s.rocks, []);
+});
+import { move, input, at, allowed } from "./public/walk.js";
+import { scenarios } from "./public/routes.js";
+test("Wege um Ecken und Bedienung vor Ort", () => {
+  const s = launch(),
+    p = {};
+  move(s, p, 0, 0.1);
+  for (const slot of [6, 12, 8, 2]) {
+    input(s, p, { type: "go", slot, turn: s.turn });
+    for (let i = 0; i < 30; i++) move(s, p, 0, 0.1);
+    assert.equal(at(s, p), slot);
+    assert.equal(allowed(s, p, { type: "solve", station: 0 }), slot === 8);
+  }
+});
+test("Ereignis, Auftrag und Level", () => {
+  const s = launch();
+  s.crew.a = { role: 0 };
+  s.quest = { k: 0, n: 0, goal: 5 };
+  s.due = 0;
+  tick(s, 0.1);
+  act(s, "a", {
+    type: "event",
+    turn: s.turn,
+    station: scenarios[s.event.type][4],
+  });
+  assert.equal(s.event, null);
+  for (let i = 0; i < 5; i++)
+    act(s, "a", { type: "solve", station: 0, seq: i, turn: s.turn });
+  assert.equal(s.crew.a.xp, 6);
+  assert.equal(s.credits, 75);
+});
+test("Route und einmaliger Kauf", () => {
+  const s = launch();
+  s.phase = "map";
+  s.path = [0];
+  s.markets[1][1] = 2;
+  act(s, "host", { type: "route", col: 2, turn: s.turn });
+  assert.equal(s.phase, "map");
+  act(s, "host", { type: "route", col: 1, turn: s.turn });
+  for (let i = 0; i < 2; i++)
+    act(s, "host", { type: "buy", item: 1, turn: s.turn });
+  assert.equal(s.credits, 12);
+  assert.equal(s.shield, 60);
 });

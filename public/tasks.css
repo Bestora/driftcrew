@@ -1,0 +1,409 @@
+.puzzle {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 244px;
+  border-radius: 14px;
+  background: radial-gradient(#25344f, #0a1226);
+  border: 1px solid var(--line);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+.puzzle svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 6;
+  pointer-events: none;
+}
+.puzzle line {
+  vector-effect: non-scaling-stroke;
+}
+.socket {
+  position: absolute;
+  width: 52px;
+  height: 52px;
+  transform: translateY(-50%) !important;
+  color: var(--wire);
+  border: 2px solid currentColor;
+  padding: 0;
+  font: 24px mono;
+  touch-action: none;
+}
+.socket.left {
+  left: 4px;
+}
+.socket.right {
+  right: 4px;
+  background: #0d1426;
+}
+.socket:disabled {
+  background: var(--wire);
+  color: #152136;
+}
+.wheel,
+.lens {
+  display: grid;
+  place-items: center;
+  position: relative;
+  border-radius: 50%;
+  width: 180px;
+  height: 180px;
+  cursor: grab;
+  touch-action: none;
+  font-size: 62px;
+  border: 14px solid var(--hot);
+  background: repeating-conic-gradient(
+    var(--hot) 0deg 14deg,
+    transparent 14deg 60deg
+  );
+}
+.wheel b {
+  background: #202b48;
+  width: 86px;
+  text-align: center;
+  border-radius: 50%;
+}
+.wheel:before {
+  content: "";
+  position: absolute;
+  top: -11px;
+  width: 10px;
+  height: 28px;
+  background: white;
+}
+.lens {
+  border: 6px solid #6cc3d0;
+  background: radial-gradient(#b1fbff, #178997, #0c2542);
+  overflow: hidden;
+}
+.lens i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 48% 30%;
+  background: #745867;
+  box-shadow: inset 4px 5px #ad816f;
+  width: 34px;
+  height: 34px;
+}
+.puzzle output {
+  font: 16px mono;
+  color: var(--cyan);
+}
+.puzzle label {
+  display: flex;
+  align-items: center;
+  width: 90%;
+  gap: 12px;
+  font: 18px mono;
+}
+.puzzle input[type="range"] {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 0;
+  margin: 0;
+  height: 44px;
+  background: linear-gradient(
+    to right,
+    #384565 calc(var(--goal) - 6%),
+    #279884 0 calc(var(--goal) + 6%),
+    #384565 0
+  );
+  touch-action: none;
+}
+.puzzle input::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 46px;
+  background: #fff;
+  border-radius: 6px;
+}
+.ignition {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  width: 90%;
+}
+.ignition button,
+.pumps button {
+  font: 24px mono;
+}
+.ignition button:disabled {
+  opacity: 0.3;
+}
+.pumps {
+  display: flex;
+  gap: 15px;
+  width: 90%;
+}
+.pumps button {
+  flex: 1;
+  height: 100px;
+}
+.puzzle meter {
+  width: 90%;
+  height: 40px;
+}
+#pair {
+  font-size: 14px;
+  padding: 8px 10px;
+}
+#pair:empty,
+.pad .brand svg,
+.pad .route,
+.pad footer,
+.pad .member,
+.pad .row,
+.pad .scene h1,
+.pad .scene p,
+.pad .scene #ship,
+.pad #full {
+  display: none;
+}
+.pad main {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  max-width: 510px;
+  gap: 10px;
+  padding: 6px 0;
+}
+.pad .card,
+.pad .scene {
+  width: 100%;
+}
+.pad .card {
+  padding: 16px;
+}
+.pad header {
+  height: 52px;
+}
+.pad #task {
+  margin: 14px 0 0;
+}
+.pad #task h2 {
+  font-size: 30px;
+}
+.pad #task p {
+  margin: 6px 0 10px;
+}
+.pad .eyebrow {
+  margin-bottom: 8px;
+}
+.pad .hud {
+  font-size: 12px;
+}
+.pad .bad {
+  margin-top: 5px;
+}
+.pad .tabs button {
+  min-height: 48px;
+}
+@media (max-width: 650px) {
+  body:has(#pair:not(:empty)) .brand svg {
+    display: none;
+  }
+  #pair {
+    font-size: 12px;
+    padding: 7px 5px;
+  }
+  header {
+    gap: 6px;
+  }
+  .brand {
+    font-size: 18px;
+  }
+}
+.wardrobe {
+  display: flex;
+  align-items: center;
+  margin: 10px 0;
+}
+#portrait {
+  width: 84px;
+  image-rendering: pixelated;
+}
+.wardrobe select {
+  font: 14px body;
+  background: #243251;
+  border: 1px solid #536582;
+  border-radius: 6px;
+  padding: 7px;
+  margin: 2px;
+  color: white;
+}
+.stock,
+.jump,
+.telemetry,
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stock {
+  margin: 12px 0;
+}
+.stock button,
+.jump button {
+  font-size: 14px;
+  padding: 8px;
+}
+.choice {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  text-align: left;
+  font-size: 15px;
+}
+.map {
+  width: 100%;
+}
+.flight header {
+  height: 56px;
+}
+.flight main {
+  display: block;
+  width: min(96%, 1480px);
+  padding: 0;
+  margin: auto;
+  min-height: 0;
+}
+.bridge {
+  text-align: center;
+}
+.telemetry {
+  padding: 10px 5px;
+  background: #111830da;
+  border: 1px solid #424967;
+  border-radius: 12px;
+  gap: clamp(10px, 4vw, 86px);
+  font: 16px mono;
+}
+.telemetry b {
+  color: #ffb062;
+}
+#shield {
+  color: var(--cyan);
+}
+#incident {
+  min-height: 30px;
+  margin: 8px auto 0;
+  color: #ffaf7a;
+}
+#mission {
+  color: #c3caeb;
+  font: 14px mono;
+  margin: 10px 0;
+}
+.viewport {
+  position: relative;
+  margin: auto;
+}
+#deck {
+  display: block;
+  height: min(63vh, 760px);
+  max-width: 100%;
+  width: auto;
+  margin: auto;
+  object-fit: contain;
+  cursor: crosshair;
+  image-rendering: pixelated;
+}
+.controls {
+  gap: 12px;
+}
+.use {
+  background: var(--hot);
+  color: #141932;
+  font-weight: bold;
+}
+.jump:before {
+  content: "WASD";
+  font: 13px mono;
+  color: #bdccec;
+  margin-right: 8px;
+}
+#console {
+  position: absolute;
+  right: 4%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(380px, 96%);
+  text-align: left;
+  background: #151e37;
+  padding: 20px;
+  z-index: 2;
+}
+#task {
+  margin: 12px 0 0;
+}
+.exit {
+  float: right;
+  padding: 4px 11px;
+  font-size: 19px;
+}
+#job {
+  color: var(--cyan);
+}
+.pad #console {
+  position: relative;
+  transform: none;
+  right: auto;
+  margin: 15px auto;
+}
+.flight footer button {
+  font-size: 12px;
+  padding: 5px 10px;
+}
+@media (max-width: 750px) {
+  .telemetry {
+    font-size: 12px;
+    gap: 9px;
+  }
+  #incident,
+  #mission {
+    font-size: 13px;
+  }
+  #deck {
+    height: auto;
+    width: 100%;
+    max-height: 47vh;
+  }
+  .jump:before {
+    display: none;
+  }
+  .jump button {
+    font-size: 14px;
+    min-height: 44px;
+  }
+  #console {
+    position: relative;
+    transform: none;
+    right: auto;
+    margin: 10px auto;
+  }
+  .viewport:has(#console:not([hidden])) #deck {
+    display: none;
+  }
+  #mission {
+    margin: 6px 0;
+  }
+}
+@media (max-width: 750px) {
+  .flight .viewport:has(#console:not([hidden])) + .controls .use {
+    display: none;
+  }
+  .flight .controls:has(.exit) {
+    padding: 0;
+  }
+  .flight .jump button {
+    padding: 6px;
+    min-height: 42px;
+  }
+}

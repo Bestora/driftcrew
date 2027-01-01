@@ -1,3 +1,13 @@
+import { economy, buy, market, contract, reward, rank } from "./trade.js";
+import {
+  chart,
+  reachable,
+  shuffle,
+  incident,
+  resolve,
+  scenarios,
+} from "./routes.js";
+import { stations, move as walk } from "./walk.js";
 export const parts = ["Turbine", "Panzerung", "Doppellaser", "Kondensator"];
 export const bonus = [
   "+25 % Schub",
@@ -6,7 +16,10 @@ export const bonus = [
   "+10 Schild pro Ladung",
 ];
 export const fresh = () => ({
+  ...chart(),
+  ...economy(),
   phase: "lobby",
+  boost: 0,
   crew: {},
   level: 1,
   thrust: 0,
@@ -18,7 +31,7 @@ export const fresh = () => ({
   time: 0,
   next: 8,
   rocks: [],
-  tasks: [0, 0, 0],
+  tasks: [0, 0, 0, 0, 0],
   turn: 0,
 });
 export const power = (s, type) =>
@@ -26,8 +39,8 @@ export const power = (s, type) =>
 export const slots = (s) =>
   Array.from({ length: 15 }, (_, i) => i).filter(
     (i) =>
-      ![6, 7, 8, ...s.mods.map((m) => m.slot)].includes(i) &&
-      [6, 7, 8, ...s.mods.map((m) => m.slot)].some(
+      ![...stations, ...s.mods.map((m) => m.slot)].includes(i) &&
+      [...stations, ...s.mods.map((m) => m.slot)].some(
         (j) =>
           Math.abs((i % 5) - (j % 5)) +
             Math.abs(Math.floor(i / 5) - Math.floor(j / 5)) ===
@@ -39,6 +52,8 @@ export function act(s, id, a) {
   if (id === "host") {
     if (a.type === "reset") {
       const crew = s.crew;
+      for (const p of Object.values(crew))
+        Object.assign(p, { xp: 0, x: undefined, y: undefined });
       Object.assign(s, fresh(), { crew, turn: s.turn + 1 });
       return;
     }
@@ -53,11 +68,41 @@ export function act(s, id, a) {
     }
   }
   if (a.turn !== s.turn) return;
+  const player = s.crew[id];
+  const skill = (k) => (player?.role === k ? rank(player) : 0);
+  if (s.phase === "dock" && a.type === "buy") {
+    buy(s, a.item);
+    return;
+  }
+  if (s.phase === "map" && a.type === "route" && reachable(s, a.col)) {
+    s.path.push(a.col);
+    s.stock =
+      market(s) === 2
+        ? [0, 1, 2, 3]
+        : market(s) === 1
+          ? shuffle([0, 1, 2, 3]).slice(0, 2)
+          : [];
+    s.phase = "dock";
+    s.turn++;
+    return;
+  }
+  if (
+    s.phase === "flight" &&
+    s.event &&
+    a.type === "event" &&
+    a.station === scenarios[s.event.type][4] &&
+    !s.broken.includes(stations[a.station])
+  ) {
+    resolve(s, true);
+    reward(s, player, -1);
+    s.credits += 15;
+    return;
+  }
   if (
     s.phase === "dock" &&
     a.type === "build" &&
     slots(s).includes(a.slot) &&
-    [0, 1, 2, 3].includes(a.part)
+    s.offers.includes(a.part)
   ) {
     s.mods.push({ type: a.part, slot: a.slot });
     if (a.part === 1) s.hp = Math.min(100 + power(s, 1) * 25, s.hp + 55);
@@ -65,9 +110,14 @@ export function act(s, id, a) {
       phase: "flight",
       turn: s.turn + 1,
       level: s.level + 1,
-      thrust: 0,
+      thrust: s.cell,
+      cell: 0,
+      quest: contract(),
       dist: 0,
       next: s.time + 6,
+      due: s.time + 10,
+      event: null,
+      outcome: null,
       rocks: [],
     });
     return;
@@ -78,47 +128,71 @@ export function act(s, id, a) {
     s.broken.includes(a.slot)
   ) {
     s.broken = s.broken.filter((x) => x !== a.slot);
-    s.hp = Math.min(100 + power(s, 1) * 25, s.hp + 10);
+    s.hp = Math.min(100 + power(s, 1) * 25, s.hp + 10 + 3 * skill(1));
+    reward(s, player, -1);
     return;
   }
   const k = a.station;
   if (
     s.phase !== "flight" ||
     a.type !== "solve" ||
-    ![0, 1, 2].includes(k) ||
+    ![0, 1, 2, 3, 4].includes(k) ||
     a.seq !== s.tasks[k]
   )
     return;
-  if (s.broken.includes([8, 6, 7][k])) return;
+  if (s.broken.includes(stations[k])) return;
+  if (
+    (k === 0 && s.dist + s.thrust >= 99.999) ||
+    (k === 2 && s.shield >= 60) ||
+    (k === 3 && s.boost > s.time + 5) ||
+    (k === 4 && s.hp >= 100 + power(s, 1) * 25)
+  )
+    return;
   if (k === 0)
-    s.thrust = Math.min(100 - s.dist, s.thrust + 10 + 2.5 * power(s, 0));
+    s.thrust = Math.min(
+      100 - s.dist,
+      s.thrust + 10 + skill(0) + 2.5 * power(s, 0),
+    );
   if (k === 1 && !s.rocks.length) return;
-  if (k === 1) s.rocks.splice(0, 1 + power(s, 2));
-  if (k === 2) s.shield = Math.min(60, s.shield + 15 + 10 * power(s, 3));
+  if (k === 1) s.rocks.splice(0, 1 + power(s, 2) + s.laser);
+  if (k === 2)
+    s.shield = Math.min(60, s.shield + 15 + 2 * skill(3) + 10 * power(s, 3));
+  if (k === 3) s.boost = s.time + 10;
+  if (k === 4)
+    s.hp = Math.min(100 + power(s, 1) * 25, s.hp + 15 + skill(1) * 3);
+  if (k === 1) s.credits += 2 + skill(2);
+  reward(s, player, k);
   s.tasks[k]++;
   s.flash = { id, k, end: s.time + 0.8 };
 }
 export function tick(s, dt) {
+  Object.values(s.crew).forEach((p, i) => walk(s, p, i, dt));
   if (s.phase !== "flight") return;
   s.time += dt;
-  const move = Math.min(s.thrust, dt * 3);
+  incident(s);
+  if (s.phase !== "flight") return;
+  const move = Math.min(s.thrust, dt * (s.boost > s.time ? 5 : 3));
   s.dist += move;
   s.thrust -= move;
   if (s.dist >= 99.999) {
     s.dist = 100;
-    s.phase = s.level === 5 ? "win" : "dock";
+    s.phase = s.level === 5 ? "win" : "map";
+    s.credits += 15;
+    s.offers = shuffle([0, 1, 2, 3]).slice(0, 3);
+    s.event = null;
     s.turn++;
     return;
   }
   if (s.time >= s.next) {
     s.rocks.push(s.time + 7);
+    s.rocks.sort((a, b) => a - b);
     s.next =
-      s.time + Math.max(1.6, 6 - s.level - 0.6 * Object.keys(s.crew).length);
+      s.time + Math.max(2.6, 9 - s.level - 0.8 * Object.keys(s.crew).length);
   }
   if (s.time >= s.rocks[0]) {
     s.rocks.shift();
     if (s.shield < 25) {
-      const options = [6, 7, 8, ...s.mods.map((m) => m.slot)].filter(
+      const options = [...stations, ...s.mods.map((m) => m.slot)].filter(
         (x) => !s.broken.includes(x),
       );
       if (options.length)

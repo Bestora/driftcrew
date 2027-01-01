@@ -8,6 +8,7 @@
     />
     <title>Driftcrew</title>
     <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./tasks.css" />
   </head>
   <body>
     <canvas id="sky"></canvas>
@@ -18,12 +19,13 @@
             d="M0 26 14 4h7L7 26zm11 0L25 4h7L18 26zm11 0 10-16 10 16H31l-2-4-3 4z"
           /></svg
         >DRIFTCREW</b
-      ><span id="status">VERBINDE …</span><button id="lang"></button
+      ><span id="status">VERBINDE …</span
+      ><button id="pair" data-a="pair"></button><button id="lang"></button
       ><button id="full" aria-label="Vollbild">⛶</button>
     </header>
     <main id="ui"></main>
     <div id="toast"></div>
     <!--dev-->
-    <script type="module" src="./app.js"></script>
+    <script type="module" src="./boot.js"></script>
   </body>
 </html>
