@@ -28,9 +28,11 @@ export function deck(canvas, s, id, name, t, hints) {
   c.clearRect(0, 0, canvas.width, canvas.height);
   canvas.onclick = (e) => {
     const b = canvas.getBoundingClientRect();
+    // Account for the margins created by object-fit: contain.
+    const scale = Math.min(b.width / w, b.height / 404);
     const slot = at(s, {
-      x: ((e.clientX - b.left) * w) / b.width + left,
-      y: ((e.clientY - b.top) * 404) / b.height - 202,
+      x: (e.clientX - b.left - b.width / 2) / scale + w / 2 + left,
+      y: (e.clientY - b.top - b.height / 2) / scale,
     });
     if (slot >= 0)
       canvas.dispatchEvent(

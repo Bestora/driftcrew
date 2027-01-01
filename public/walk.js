@@ -74,7 +74,7 @@ export function input(s, p, a) {
         Math.hypot(center(a).x - p.x, center(a).y - p.y) -
         Math.hypot(center(b).x - p.x, center(b).y - p.y),
     )[0];
-    Object.assign(p, { dx: 0, dy: 0, path: route(s, start, a.slot) });
+    Object.assign(p, { dx: 0, dy: 0, glide: 0, path: route(s, start, a.slot) });
   }
 }
 export function move(s, p, index, dt) {
@@ -117,9 +117,9 @@ export function move(s, p, index, dt) {
       (p.battery === 0 ? 0.35 : 1);
     if (!p.path?.length) {
       const h = r.haz.find((h) => h.i === i);
-      if (h?.k === 1) {
+      // Suction affects manual movement only. Never push an idle operator out of a room.
+      if (h?.k === 1 && (dx || dy)) {
         dx += c.x <= 0 ? -0.65 : 0.65;
-        if (Math.abs(p.x - c.x) > 53) dx = dx * 0.8;
       }
       if (h?.k === 3 || r.zone === 5) {
         if (dx || dy) {

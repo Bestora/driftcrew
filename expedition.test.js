@@ -8,7 +8,7 @@ import {
   install,
   valid,
 } from "./public/expedition.js";
-import { center, rooms, route } from "./public/walk.js";
+import { center, rooms, route, input, move, at } from "./public/walk.js";
 import { reachable } from "./public/routes.js";
 const send = (s, type, data = {}, id = "host") =>
   act(s, id, { type, turn: s.turn, ...data });
@@ -316,4 +316,22 @@ test("Optional station games award one bonus even at full charge, without bypass
   s.event = null;
   send(s, "bonus", { station: 1, seq: 1 });
   assert.equal(s.tasks[1], 1);
+});
+test("A breach cannot pull a stationary player out of the shield room or interrupt a console", () => {
+  const s = launch();
+  s.run.zone = 5;
+  for (const slot of rooms(s)) {
+    s.run.haz = [{ i: slot, k: 1 }];
+    for (const start of rooms(s)) {
+      const p = { ...center(start), glide: s.time + 10, gx: -1, gy: 0 };
+      input(s, p, { type: "go", slot, turn: s.turn });
+      for (let j = 0; j < 125; j++) {
+        move(s, p, 0, 0.06);
+        s.time += 0.06;
+      }
+      assert.equal(at(s, p), slot);
+      assert.equal(p.walking, false);
+      assert.equal(p.path.length, 0);
+    }
+  }
 });
