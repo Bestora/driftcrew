@@ -11,6 +11,7 @@ Arbeitstitel für ein kooperatives Browser-Spiel. Ein Spieler öffnet die Seite 
 - **Ton** startet beim Host mit dem Flug. Auf weiteren Geräten lässt er sich über das Lautsprechersymbol einschalten. Musik und Effekte haben getrennte Regler.
 
 - **Am PC** mit WASD laufen und mit E die Konsole öffnen. Alternativ einen Raum auf der Karte anklicken oder die Tasten 1 bis 5 benutzen. Über „Handy“ koppelt ihr ein zweites Gerät für Raumwahl und Aufgaben.
+- **Vollbild** schaltet ihr oben rechts ein und aus. Ein Zahnrad mit Namen zeigt, wer gerade eine Aufgabe an der Station bearbeitet. Die Station bleibt für andere zugänglich.
 - **Auf der Couch** am Fernseher „Nur TV“ wählen. Alle scannen den gemeinsamen QR-Code neben „Link kopieren“, geben einen Namen ein und wählen ihre Figur. Tippt auf dem Handy einen Raum an. Eure Figur läuft hin und öffnet die Konsole bei Ankunft.
 - **Vorräte** laden sich nach jeder gelösten Aufgabe auf. Bis zu drei Aufgaben programmieren den Kurs für den ganzen Sektor. Der Laser speichert vier automatische Salven, die Werkstatt bis zu 60 Punkte für automatische Hüllenreparaturen. Über „Nachladen“ könnt ihr Reserven aufbauen. Rot markiert dringende Einsätze, Gelb zeigt weitere Aufgaben. Defekte schalten die jeweilige Automatik aus.
 - **An Bord** am Steuer Schub programmieren, mit dem Laser Asteroiden abschießen und den Schild laden. Im Antrieb gibt es einen zeitweisen Geschwindigkeitsbonus, in der Werkstatt repariert ihr die Hülle. Defekte direkt im betroffenen Raum beheben.
@@ -26,6 +27,7 @@ One player opens the page, copies the crew link and keeps the host tab active. S
 - **Audio** – The host starts the soundtrack at launch. On other devices use the speaker icon. Adjust music and effects separately.
 - **PC** – Use WASD to move, E to interact, or click a room or press 1–5 to walk there. Use Phone to pair a second device for room selection and tasks.
 - **Reserves** – Up to three puzzles set the course for a whole sector. The laser stores four automatic volleys and the workshop stores up to 60 points of automatic hull repair. Use Top up to add reserves. Red marks urgent work and yellow marks suggestions. Broken systems stop working until repaired.
+- **Fullscreen** toggles in the top right. A gear and name show who is working on a task at a station. Other players can still use it.
 - **Couch co-op** – Select TV only. Scan the shared QR code next to Copy link on each phone. Pick a character, then tap a room. Your character walks there and opens the console automatically.
 - **Stations** – Plot the course at the helm, shoot incoming asteroids, charge shields, boost the engine and restore hull points in the workshop. Fix damaged rooms on site.
 - **Progression** – Completing tasks upgrades your role every four points up to level 5. Accessories and skins are cosmetic.

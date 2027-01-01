@@ -160,8 +160,7 @@
 .pad .row,
 .pad .scene h1,
 .pad .scene p,
-.pad .scene #ship,
-.pad #full {
+.pad .scene #ship {
   display: none;
 }
 .pad main {

@@ -97,6 +97,7 @@ test("Ereignis, Auftrag und Level", () => {
   const s = launch();
   s.crew.a = { role: 0 };
   s.quest = { k: 0, n: 0, goal: 2 };
+  s.map[0][1] = 0; // Kein zufälliger Schubbonus vor dem Levelaufstieg.
   s.due = 0;
   tick(s, 0.1);
   act(s, "a", {
@@ -327,4 +328,39 @@ test("Defekte sperren die Automatik, Reparatur reaktiviert sie", () => {
   tick(s, 0.1);
   assert.equal(s.rocks.length, 0);
   assert.equal(s.ammo, 1);
+});
+
+import { taskKey, reportTask, workingAt } from "./public/activity.js";
+test("Nur offene Aufgaben zählen, PC und Handy melden unabhängig", () => {
+  const s = launch(),
+    p = { x: 0, y: 0 };
+  s.stamp = 1000;
+  assert.equal(workingAt(s, p), -1);
+  reportTask(s, p, taskKey(s, 6), false, s.stamp);
+  assert.equal(workingAt(s, p), -1);
+  for (const phone of [false, true])
+    reportTask(s, p, taskKey(s, 7), phone, s.stamp);
+  reportTask(s, p, null, false, s.stamp);
+  assert.equal(workingAt(s, p), 7);
+  s.tasks[2]++;
+  assert.equal(workingAt(s, p), -1);
+  reportTask(s, p, taskKey(s, 7), true, s.stamp);
+  s.stamp += 6100;
+  assert.equal(workingAt(s, p), -1);
+});
+test("Reparatur, Aufbruch und NPC-Wege haben eigene Belegungszustände", () => {
+  const s = launch(),
+    p = { x: 0, y: 0 };
+  s.stamp = 1000;
+  reportTask(s, p, taskKey(s, 7), false, s.stamp);
+  s.broken = [7];
+  assert.equal(workingAt(s, p), -1);
+  reportTask(s, p, taskKey(s, 7), false, s.stamp);
+  assert.equal(workingAt(s, p), 7);
+  p.path = [7, 8];
+  assert.equal(workingAt(s, p), -1);
+  const bot = { bot: true, job: "repair", target: 7, x: 0, y: 0 };
+  assert.equal(workingAt(s, bot), -1);
+  bot.started = 0;
+  assert.equal(workingAt(s, bot), 7);
 });

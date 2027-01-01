@@ -1,3 +1,4 @@
+import { workingAt } from "./activity.js";
 import { rooms, at, center, stations } from "./walk.js";
 const palette = [
   "#ff995d",
@@ -415,7 +416,11 @@ export function deck(canvas, s, id, name, t, hints) {
     }
     sprite(
       c,
-      p.bot ? { ...p, name: "◇ " + p.name } : p,
+      workingAt(s, p) >= 0
+        ? { ...p, name: "⚙ " + p.name }
+        : p.bot
+          ? { ...p, name: "◇ " + p.name }
+          : p,
       col,
       k === id,
       t,

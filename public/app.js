@@ -1,3 +1,4 @@
+import { taskKey, reportTask, workingAt } from "./activity.js";
 import { charge, ready } from "./charge.js";
 import { playback } from "./motion.js";
 import { bots, needs, resizeTeam } from "./crew.js";
@@ -89,10 +90,11 @@ const esc = (x) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+let currentTask = null;
 const pilot = () =>
   pad
-    ? { id, owner, pairKey, station }
-    : { id, name, station, pairToken, ...outfit() };
+    ? { id, owner, pairKey, station, working: currentTask }
+    : { id, name, station, pairToken, working: currentTask, ...outfit() };
 function paired(p) {
   return p?.phone && s.stamp - p.phone < 7000;
 }
@@ -125,6 +127,7 @@ function receive(m) {
         return;
       p.phone = Date.now();
       p.mobileStation = station;
+      if (!m.action.type) reportTask(s, p, m.action.working, true, Date.now());
       if (m.action.type === "go") input(s, p, m.action);
       if (
         ["solve", "repair", "event"].includes(m.action.type) &&
@@ -162,6 +165,7 @@ function receive(m) {
         const n = m.action[key];
         p[key] = Number.isInteger(n) && options[n] ? n : 0;
       }
+    if (!m.action.type) reportTask(s, p, m.action.working, false, Date.now());
     input(s, p, m.action);
     if (allowed(s, p, m.action)) act(s, id, m.action);
   }
@@ -265,6 +269,7 @@ setInterval(() => {
       (moving ? (window.dev ? 50 : 110) : window.dev ? 105 : 350)
     ) {
       s.stamp = Date.now();
+      reportTask(s, s.crew.host, currentTask, false, s.stamp);
       // Guests need only the current puzzle at each station.
       const bags = Object.fromEntries(
         Object.entries(s.bags || {}).map(([k, bag]) => [k, bag.slice(0, 1)]),
@@ -286,6 +291,18 @@ setInterval(() => {
         ? tr("VERBUNDEN")
         : tr("VERBINDE …");
   render();
+  const task = document.hidden
+    ? null
+    : ($("#console:not([hidden]) #task:has(.puzzle)")?.dataset.key ?? null);
+  if (task !== currentTask) {
+    currentTask = task;
+    if (task && matchMedia("(max-width:850px), (pointer:coarse)").matches) {
+      requestAnimationFrame(() =>
+        $("#console:not([hidden])")?.scrollIntoView({ block: "nearest" }),
+      );
+    }
+    hello();
+  }
   audioFrame(s, pad);
 }, 60);
 const btn = (a, t, cl = "") =>
@@ -724,10 +741,42 @@ document.onclick = (e) => {
   if (a && a !== "join") handle(a);
 };
 $("#audio").onclick = () => audioToggle();
-$("#full").onclick = () =>
-  document.fullscreenElement
-    ? document.exitFullscreen()
-    : document.documentElement.requestFullscreen();
+// Fullscreen the persistent shell so a live update can replace its game frame.
+const screenDoc = window.dev ? parent.document : document;
+const fullButton = $("#full");
+function syncFull() {
+  const active = !!screenDoc.fullscreenElement;
+  fullButton.setAttribute("aria-pressed", String(active));
+  fullButton.setAttribute(
+    "aria-label",
+    active ? txt("Vollbild beenden", "Exit fullscreen") : tr("Vollbild"),
+  );
+  const corners = active
+    ? "M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6"
+    : "M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6";
+  fullButton.innerHTML =
+    '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="' +
+    corners +
+    '"/></svg>';
+}
+syncFull();
+screenDoc.addEventListener("fullscreenchange", syncFull);
+fullButton.onclick = async () => {
+  try {
+    if (screenDoc.fullscreenElement) await screenDoc.exitFullscreen();
+    else
+      await screenDoc.documentElement.requestFullscreen({
+        navigationUI: "hide",
+      });
+  } catch {
+    toast(
+      txt(
+        "Vollbild nicht verfügbar. Öffne das Spiel im Browser.",
+        "Fullscreen unavailable. Open the game in your browser.",
+      ),
+    );
+  }
+};
 addEventListener("hashchange", () => location.reload());
 function wardrobe() {
   const opts = (key, list) =>
@@ -1034,7 +1083,7 @@ function flight() {
                     ? '<span class="shortcut">' + (i + 1) + " </span>"
                     : "") +
                   partName(slot) +
-                  '<span class="hint"></span>',
+                  '<span class="hint"></span><span class="operator"></span>',
                 dest === slot ? "target" : room === slot ? "active" : "",
               ),
             )
@@ -1074,8 +1123,30 @@ function flight() {
       $("#job").textContent = prevLabel;
     }
   }
+  const workers = new Map();
+  for (const p of Object.values(s.crew)) {
+    const slot = workingAt(s, p);
+    if (slot < 0) continue;
+    if (!workers.has(slot)) workers.set(slot, []);
+    workers.get(slot).push(p.name);
+  }
   for (const button of ui.querySelectorAll(".jump button")) {
     const slot = Number(button.dataset.a.slice(2));
+    const names = workers.get(slot) || [];
+    const operator = button.querySelector(".operator");
+    const who = names.length
+      ? "⚙ " + names[0] + (names.length > 1 ? " +" + (names.length - 1) : "")
+      : "";
+    if (operator.textContent !== who) {
+      operator.textContent = who;
+      operator.title = names.join(", ");
+      if (names.length)
+        operator.setAttribute(
+          "aria-label",
+          txt("In Arbeit bei ", "In progress by ") + operator.title,
+        );
+      else operator.removeAttribute("aria-label");
+    }
     const hint = hints.get(slot);
     const index = base.indexOf(slot);
     if (index >= 0) {
@@ -1174,11 +1245,7 @@ function flight() {
     "30 CR";
   if (!active) return;
   const taskEl = $("#task");
-  const key = [
-    room,
-    s.turn,
-    broken ? "repair" : emergency ? "event" : s.tasks[k],
-  ].join(":");
+  const key = taskKey(s, room);
   const full = !broken && !emergency && ready(s, k);
   const idle =
     !broken &&
@@ -1257,6 +1324,7 @@ function flight() {
 window.gameState = () => structuredClone({ s, opened, link, part });
 window.retire = () => {
   retired = true;
+  screenDoc.removeEventListener("fullscreenchange", syncFull);
   socket?.close();
 };
 window.gameReady = (latest) => {

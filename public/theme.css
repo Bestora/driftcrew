@@ -561,7 +561,6 @@ body[data-phase="win"] .card {
   }
 }
 @media (max-width: 600px) {
-  #full,
   .brand svg {
     display: none;
   }
@@ -837,4 +836,304 @@ body[data-phase="win"] .card {
 #task .charged {
   color: #81ffdb;
   font-weight: bold;
+}
+
+#full {
+  font:
+    22px/1 body,
+    sans-serif;
+}
+#full[aria-pressed="true"] {
+  color: var(--cyan);
+  border-color: currentColor;
+}
+.jump .operator:not(:empty) {
+  display: block;
+  color: #90f9e9;
+  font:
+    700 12px/1.35 body,
+    sans-serif;
+  max-width: 125px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jump button:has(.operator:not(:empty)) {
+  background-image: linear-gradient(135deg, #21525c, #102539);
+}
+@media (max-width: 850px), (pointer: coarse) {
+  body {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .flight .jump button {
+    min-width: 0;
+  }
+  .jump .operator:not(:empty) {
+    max-width: 100%;
+  }
+  .flight #console,
+  .flight.pad #console {
+    width: min(100%, 390px);
+    margin: 6px auto;
+    padding: 10px 12px;
+  }
+  .flight #task {
+    margin: 4px 0;
+  }
+  .flight #task h2 {
+    font-size: clamp(21px, 6.4vw, 27px);
+    line-height: 1.04;
+    margin: 3px 0;
+    overflow-wrap: anywhere;
+  }
+  .flight #task p {
+    font-size: 14px;
+    line-height: 1.2;
+    margin: 5px 0 8px;
+  }
+  .flight #incident {
+    font-size: 13px;
+    min-height: 0;
+    margin: 6px auto 0;
+  }
+  .flight #job {
+    letter-spacing: 0.4px;
+  }
+  .flight .controls {
+    margin: 6px 0;
+  }
+  .flight .jump {
+    gap: 5px;
+  }
+  .flight .jump button.meter {
+    padding: 3px 3px 9px;
+  }
+  .flight .jump .hint {
+    font-size: 11px;
+  }
+  .flight .viewport {
+    min-width: 0;
+  }
+  .flight .telemetry {
+    padding: 6px;
+    gap: 4px;
+  }
+  #mission {
+    overflow-wrap: anywhere;
+  }
+  dialog {
+    max-width: 96vw;
+    max-height: 94dvh;
+    overflow: auto;
+  }
+}
+@media (max-width: 420px) {
+  header {
+    gap: 4px;
+    padding: 0 2%;
+  }
+  .brand {
+    font-size: clamp(14px, 4.4vw, 18px);
+    letter-spacing: 0.4px;
+  }
+  header button,
+  #lang,
+  #full,
+  #pair:not(:empty) {
+    padding: 0 5px;
+    min-width: 36px;
+    height: 38px;
+  }
+  .flight .telemetry {
+    flex-wrap: wrap;
+    font-size: clamp(10px, 2.85vw, 12px);
+  }
+  .flight .telemetry b {
+    font-size: 10px;
+  }
+  .flight .jump button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 380px) {
+  header:has(#pair:not(:empty)) .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  header:has(#pair:not(:empty)) .brand svg {
+    display: block;
+    width: 30px;
+  }
+  .flight .telemetry #sector {
+    display: none;
+  }
+  .grid button {
+    font-size: 12px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .flight .bridge {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: start;
+    gap: 4px 12px;
+  }
+  .flight .bridge > * {
+    grid-column: 1;
+    order: 0;
+  }
+  .flight .bridge .viewport {
+    grid-column: 2;
+    grid-row: 1 / span 6;
+    align-self: start;
+    margin: 0;
+  }
+  .flight .viewport #console {
+    margin: 0 auto;
+    position: relative;
+    right: auto;
+    top: auto;
+    transform: none;
+  }
+  .flight .viewport:has(#console:not([hidden])) #deck {
+    display: none;
+  }
+  .flight .viewport #deck {
+    min-height: 0;
+    max-height: 82dvh;
+    width: 100%;
+  }
+  .flight header {
+    height: 43px;
+  }
+  .flight #console {
+    padding: 6px 9px;
+  }
+  .flight #task h2 {
+    font-size: 20px;
+  }
+  .flight #task p {
+    font-size: 13px;
+  }
+  .flight .telemetry {
+    font-size: 10px;
+    flex-wrap: wrap;
+  }
+  .flight .jump button {
+    font-size: 12px;
+  }
+  .flight.pad main {
+    max-width: none;
+  }
+}
+@media (max-width: 850px), (pointer: coarse) {
+  .flight .viewport:has(#console:not([hidden])) + .controls .use {
+    display: none;
+  }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .flight #console,
+  .flight.pad #console {
+    padding: 6px 10px;
+    margin: 2px auto;
+  }
+  .flight .controls {
+    margin: 4px 0;
+  }
+  .flight #task p {
+    font-size: 13px;
+    margin: 3px 0 5px;
+  }
+  .flight #task h2 {
+    font-size: 20px;
+    margin: 2px 0;
+  }
+  .flight .telemetry {
+    padding: 4px 6px;
+  }
+  .flight #incident {
+    margin-top: 4px;
+  }
+  .flight #task {
+    margin: 2px 0;
+  }
+  .flight header {
+    height: 44px;
+  }
+}
+@media (orientation: portrait) and (max-height: 630px) {
+  .flight .viewport:has(.puzzle) {
+    zoom: 0.92;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .flight header {
+    width: 45%;
+    gap: 4px;
+    padding: 0 2%;
+  }
+  .flight header .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .flight header .brand svg {
+    display: block;
+    width: 26px;
+  }
+  .flight #status {
+    font-size: 0;
+    padding: 0;
+  }
+  .flight header button,
+  .flight #lang,
+  .flight #full,
+  .flight #pair:not(:empty) {
+    padding: 0 5px;
+    min-width: 36px;
+    height: 36px;
+    font-size: 12px;
+  }
+  .flight #full {
+    font-size: 22px;
+  }
+  .flight .bridge .viewport {
+    margin-top: -38px;
+  }
+  .flight .bridge .telemetry {
+    order: -3;
+  }
+  .flight .bridge #incident {
+    order: -2;
+  }
+  .flight .bridge .controls {
+    order: -1;
+  }
+  .flight #task,
+  .flight.pad #task {
+    margin: 1px 0;
+  }
+  .flight #task p {
+    margin: 3px 0;
+  }
+  .flight #console,
+  .flight.pad #console {
+    padding: 5px 8px;
+  }
+  .flight .bridge .viewport #console {
+    margin: 0 auto;
+  }
+  .flight .telemetry #sector {
+    display: none;
+  }
+  .flight .bridge .controls {
+    margin: 2px 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 355px) {
+  .flight .viewport #console {
+    zoom: 0.86;
+  }
 }
