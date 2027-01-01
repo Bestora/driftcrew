@@ -265,3 +265,7 @@ export function audioFrame(s, pad) {
     if (s.tasks[k] > old.tasks[k]) cue(sound);
   }
 }
+
+document.addEventListener("gamecue", (e) => {
+  if (e.detail === "laser" || e.detail === "click") cue(e.detail);
+});

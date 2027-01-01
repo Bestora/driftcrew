@@ -1,3 +1,4 @@
+import { expansion } from "./expansion.js";
 import { catalog } from "./pool.js";
 import { panel } from "./tasks.js";
 import { english } from "./lang.js";
@@ -54,13 +55,27 @@ export function training() {
           '">' +
           (i + 1) +
           " · " +
-          names[i].split("|")[+english] +
+          (expansion[k]?.[1 + Number(english)] ??
+            names[i].split("|")[+english]) +
           "</option>",
       )
       .join("") +
     "</select><button>↻</button><button>→</button></div>";
   const select = el.querySelector("select"),
     [close, reset, next] = el.querySelectorAll("button");
+  const quick = document.createElement("div");
+  quick.className = "quick";
+  for (const id of ["swipe", "asteroids"]) {
+    const button = document.createElement("button");
+    button.textContent = expansion[id][1 + Number(english)];
+    button.onclick = () => {
+      select.value = id;
+      play();
+    };
+    quick.append(button);
+  }
+  el.querySelector("section").before(quick);
+  select.value = "swipe";
   const play = () => {
     const root = document.createElement("div");
     el.querySelector("section").replaceChildren(root);

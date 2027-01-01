@@ -7,7 +7,7 @@ Arbeitstitel für ein kooperatives Browser-Spiel. Ein Spieler öffnet die Seite 
 ## So fliegt ihr
 
 - **NPC-Hilfe** lässt sich in Lobby, Flug und Pause über + und − einstellen. Probiert solo zwei Helfer. Bis zu vier NPCs laufen selbst zu freien Stationen, bearbeiten Aufgaben nach einer kurzen Arbeitszeit und überlassen euch besetzte Räume. Bei voller Crew macht ein NPC Platz für einen neuen Spieler. Ihr entscheidet über Route, Einkäufe und Anbauten.
-- **Training** in der Lobby öffnet alle 38 Minispiele. Im Flug zieht jede Station aus ihrem eigenen gemischten Vorrat. Zwischenfälle haben feste Gegenmaßnahmen.
+- **Training** in der Lobby öffnet alle 54 Minispiele. Bordausweis und Asteroidenfeld sind direkt oben auswählbar. Im Flug zieht jede Station aus ihrem eigenen gemischten Vorrat. Zwischenfälle haben feste Gegenmaßnahmen.
 - **Ton** startet beim Host mit dem Flug. Auf weiteren Geräten lässt er sich über das Lautsprechersymbol einschalten. Musik und Effekte haben getrennte Regler.
 
 - **Am PC** mit WASD laufen und mit E die Konsole öffnen. Alternativ einen Raum auf der Karte anklicken oder die Tasten 1 bis 5 benutzen. Über „Handy“ koppelt ihr ein zweites Gerät für die Aufgaben.
@@ -21,7 +21,7 @@ Arbeitstitel für ein kooperatives Browser-Spiel. Ein Spieler öffnet die Seite 
 One player opens the page, copies the crew link and keeps the host tab active. Switch languages in the header.
 
 - **NPC crew** – Use + and − in the lobby, during flight or while paused. Try two helpers for solo play. Up to four NPCs walk to free stations, work for a few seconds and yield to players. A new player can replace an NPC when the crew is full. Route choices, purchases and construction stay with the players.
-- **Practice** – Try all 38 minigames from the lobby. Each station draws from its own shuffled pool. Incidents have fixed countermeasures.
+- **Practice** – Try all 54 minigames from the lobby. Use the shortcuts for Crew pass and Asteroid field. Each station draws from its own shuffled pool. Incidents have fixed countermeasures.
 - **Audio** – The host starts the soundtrack at launch. On other devices use the speaker icon. Adjust music and effects separately.
 - **PC** – Use WASD to move, E to interact, or click a room or press 1–5 to walk there. Pair a phone with the Phone button to do tasks on a second device.
 - **Couch co-op** – Select TV only. Scan the shared QR code next to Copy link on each phone. Pick a character, tap a room and use the action button to work there.

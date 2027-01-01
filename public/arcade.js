@@ -1,3 +1,4 @@
+import { extra } from "./extra.js";
 import { english } from "./lang.js";
 import { shuffle } from "./routes.js";
 const t = (de, en) => (english ? en : de);
@@ -76,6 +77,7 @@ export function arcade(root, kind, start, finish) {
     }
     return { field, label, miss, cells, loop, later, drag };
   }
+  extra(kind, board, done);
   if (kind === "compass") {
     const { label, cells, miss } = board(
       "Kurskorrektur",

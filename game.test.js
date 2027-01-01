@@ -135,8 +135,8 @@ test("Unbehandelter Druckabfall blockiert ein System bis zur Reparatur", () => {
   assert.deepEqual(s.broken, []);
 });
 import { catalog, pools, prepare, deal } from "./public/pool.js";
-test("Alle 38 Minispiele sind erreichbar, kein Doppel beim Nachziehen", () => {
-  assert.equal(catalog.length, 38);
+test("Alle 54 Minispiele sind erreichbar, kein Doppel beim Nachziehen", () => {
+  assert.equal(catalog.length, 54);
   const s = launch();
   prepare(s);
   pools.forEach((pool, k) => {
@@ -206,4 +206,38 @@ test("NPC repariert vor Ort und kauft nichts in der Werft", () => {
   assert.equal(s.credits, credits);
   assert.equal(s.phase, "dock");
   assert.equal(s.mods.length, 0);
+});
+import { expansion } from "./public/expansion.js";
+test("Jede neue Aufgabe hat einen deutschen und englischen Namen und ist an Bord spielbar", () => {
+  assert.equal(new Set(catalog).size, catalog.length);
+  assert.deepEqual(new Set(catalog), new Set(pools.flat()));
+  for (const [id, [stations, ...strings]] of Object.entries(expansion)) {
+    assert.equal(strings.length, 4);
+    assert.ok(
+      strings.every((value) => typeof value === "string" && value.trim()),
+    );
+    assert.ok(stations.length);
+    for (const k of stations) assert.ok(pools[k].includes(id));
+  }
+  assert.ok(pools[0].includes("swipe"));
+  assert.ok(pools[1].includes("asteroids"));
+});
+test("Live-Update ergänzt den alten Aufgabenvorrat genau einmal und behält die aktive Aufgabe", () => {
+  const s = launch();
+  s.bags = Object.fromEntries(
+    pools.map((bag, k) => [k, bag.filter((id) => !expansion[id]).slice(0, 3)]),
+  );
+  delete s.catalogSize;
+  const previous = structuredClone(s.bags);
+  prepare(s);
+  const once = structuredClone(s.bags);
+  prepare(s);
+  assert.deepEqual(s.bags, once);
+  for (const [k, bag] of Object.entries(s.bags)) {
+    assert.equal(bag[0], previous[k][0]);
+    assert.deepEqual(
+      new Set(bag),
+      new Set([...previous[k], ...pools[k].filter((id) => expansion[id])]),
+    );
+  }
 });
