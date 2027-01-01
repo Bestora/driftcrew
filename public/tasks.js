@@ -62,7 +62,12 @@ export function panel(root, kind, finish) {
         sockets(right, "right"),
     );
     let count = 0;
-    for (const pin of board.querySelectorAll(".left")) {
+    for (const pin of board.querySelectorAll(".socket")) {
+      const fromLeft = pin.classList.contains("left");
+      const opposite = fromLeft ? ".right" : ".left";
+      const partner = board.querySelector(
+        opposite + '[data-pin="' + pin.dataset.pin + '"]',
+      );
       pin.onpointerdown = (e) => {
         if (pin.disabled || !e.isPrimary) return;
         pin.setPointerCapture(e.pointerId);
@@ -82,8 +87,8 @@ export function panel(root, kind, finish) {
             (100 * (e.clientY - bounds.top)) / bounds.height,
           );
         };
-        cable.setAttribute("x1", 8);
-        cable.setAttribute("y1", 12.5 + left.indexOf(i) * 25);
+        cable.setAttribute("x1", fromLeft ? 8 : 92);
+        cable.setAttribute("y1", parseFloat(pin.style.top));
         cable.setAttribute("stroke", color[i]);
         board.firstChild.append(cable);
         update(e);
@@ -94,10 +99,10 @@ export function panel(root, kind, finish) {
         };
         pin.onpointerup = (e) => {
           const target = document.elementFromPoint(e.clientX, e.clientY);
-          if (!target?.matches('.right[data-pin="' + i + '"]')) return;
+          if (target !== partner || partner.disabled) return;
           pin.disabled = target.disabled = true;
-          cable.setAttribute("x2", 92);
-          cable.setAttribute("y2", 12.5 + right.indexOf(i) * 25);
+          cable.setAttribute("x2", fromLeft ? 92 : 8);
+          cable.setAttribute("y2", parseFloat(partner.style.top));
           if (++count === 4) done();
         };
       };
