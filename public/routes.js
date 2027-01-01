@@ -81,8 +81,47 @@ export function chart() {
     offers: [],
   };
 }
+// Each row lists the exits from its left, middle and right nodes. Use the
+// shared scenario rolls so every client (including old saves) gets the same graph.
+export function routeGraph(s) {
+  const split = (row) => s.map[row][0] % 2;
+  const merge = (row) => [[0], [split(row) ? 0 : 2], [2]];
+  const fork = () => [[0, 1], [], [1, 2]];
+  const straight = () => [[0], [1], [2]];
+  const graph = [
+    [[], [0, 1, 2], []],
+    straight(),
+    split(2) ? [[0, 1], [1, 2], [2]] : [[0], [0, 1], [1, 2]],
+    merge(3),
+    fork(),
+    straight(),
+    merge(6),
+    fork(),
+    [[0], [0, 1, 2], [2]],
+  ];
+  // Keep the flown prefix of journeys that started before branching routes.
+  for (let row = 0; row < s.path.length; row++) {
+    const col = s.path[row],
+      next = s.path[row + 1],
+      exits = graph[row]?.[col];
+    if (!exits) continue;
+    if (next != null && !exits.includes(next)) exits.push(next);
+    if (!exits.length) exits.push(1);
+  }
+  return graph;
+}
+export function future(graph, row, col) {
+  const paths = graph.map(() => new Set());
+  paths.push(new Set());
+  paths[row].add(col);
+  for (let i = row; i < graph.length; i++)
+    for (const from of paths[i])
+      for (const to of graph[i][from]) paths[i + 1].add(to);
+  return paths;
+}
 export const reachable = (s, col) =>
-  [0, 1, 2].includes(col) && Math.abs(s.path.at(-1) - col) <= 1;
+  s.path.length === s.level &&
+  !!routeGraph(s)[s.level - 1]?.[s.path.at(-1)]?.includes(col);
 export function incident(s) {
   if (s.due != null && s.time >= s.due && !s.event) {
     s.due = null;

@@ -59,7 +59,11 @@ test("Zehn Sektoren, neun Anbauten und Sieg", () => {
     }
     if (i === 9) break;
     assert.equal(s.phase, "map");
-    act(s, "pilot", { type: "route", col: 1, turn: s.turn });
+    act(s, "pilot", {
+      type: "route",
+      col: [0, 1, 2].find((i) => reachable(s, i)),
+      turn: s.turn,
+    });
     assert.equal(s.phase, "dock");
     const part = i % 4;
     s.offers = [part];
@@ -87,7 +91,7 @@ test("Schild verhindert Defekte und Laser räumt Asteroiden ab", () => {
   assert.deepEqual(s.rocks, []);
 });
 import { center, move, input, at, allowed } from "./public/walk.js";
-import { scenarios } from "./public/routes.js";
+import { scenarios, routeGraph, reachable, future } from "./public/routes.js";
 test("Wege um Ecken und Bedienung vor Ort", () => {
   const s = launch(),
     p = {};
@@ -120,8 +124,9 @@ test("Ereignis, Auftrag und Level", () => {
 test("Route und einmaliger Kauf", () => {
   const s = launch();
   s.phase = "map";
-  s.path = [0];
-  s.markets[1][1] = 2;
+  s.level = 2;
+  s.path = [1, 1];
+  s.markets[2][1] = 2;
   act(s, "host", { type: "route", col: 2, turn: s.turn });
   assert.equal(s.phase, "map");
   act(s, "host", { type: "route", col: 1, turn: s.turn });
@@ -527,4 +532,57 @@ test("NPC übernimmt eine unbesetzte Wartungsaufgabe", () => {
   for (let i = 0; i < 75; i++) tick(s, 0.1);
   assert.equal(s.service, null);
   assert.equal(s.lastService, 1);
+});
+
+test("Getrennte Pfade bleiben bis zur nächsten Verbindung gesperrt", () => {
+  const s = launch();
+  s.phase = "map";
+  s.level = 2;
+  s.path = [1, 0];
+  const graph = routeGraph(s);
+  assert.deepEqual([...future(graph, 1, 0)[2]], [0]);
+  for (const col of [1, 2, -1, "0", null]) {
+    act(s, "pilot", { type: "route", col, turn: s.turn });
+    assert.equal(s.phase, "map");
+    assert.deepEqual(s.path, [1, 0]);
+  }
+  act(s, "pilot", { type: "route", col: 0, turn: s.turn });
+  assert.equal(s.phase, "dock");
+  assert.deepEqual(s.path, [1, 0, 0]);
+});
+test("Alle Verzweigungen führen bis Sektor 10 und jede sichtbare Kante ist spielbar", () => {
+  for (let mask = 0; mask < 8; mask++) {
+    const s = launch();
+    [2, 3, 6].forEach((row, i) => (s.map[row][0] = (mask >> i) & 1));
+    const graph = routeGraph(s),
+      seen = future(graph, 0, 1);
+    assert.equal(seen.length, 10);
+    assert.equal(seen[9].size, 3);
+    function check(path, forks) {
+      s.path = path;
+      s.level = path.length;
+      if (path.length === 10) {
+        assert.ok(forks >= 3);
+        return;
+      }
+      const exits = graph[path.length - 1][path.at(-1)];
+      assert.ok(exits.length);
+      assert.deepEqual(
+        [0, 1, 2].filter((col) => reachable(s, col)),
+        exits,
+      );
+      for (const col of exits)
+        check([...path, col], forks + Number(exits.length > 1));
+    }
+    check([1], 0);
+  }
+});
+test("Laufende Reisen behalten vor dem Update gewählte Verbindungen", () => {
+  const s = launch();
+  s.path = [1, 0, 1, 2, 1];
+  s.level = s.path.length;
+  const graph = routeGraph(s);
+  for (let i = 1; i < s.path.length; i++)
+    assert.ok(graph[i - 1][s.path[i - 1]].includes(s.path[i]));
+  assert.ok(reachable(s, 1));
 });

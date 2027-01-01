@@ -14,7 +14,15 @@ import { training } from "./training.js";
 import { audioToggle, audioFrame } from "./sound.js";
 import { deck, avatar } from "./deck.js";
 import { roles, skins, gear, rank, market, goods } from "./trade.js";
-import { distance, secondEvent, jobs, scenarios, reachable } from "./routes.js";
+import {
+  distance,
+  secondEvent,
+  jobs,
+  scenarios,
+  reachable,
+  routeGraph,
+  future,
+} from "./routes.js";
 import { at, stations, allowed, input } from "./walk.js";
 const lang = english ? 1 : 0;
 const pick = (x) => x[lang];
@@ -644,7 +652,7 @@ function render() {
     part,
     selectedSlot,
     s.map.length,
-
+    s.phase === "map" ? s.path : null,
     s.broken,
     s.credits,
     s.stock,
@@ -941,11 +949,14 @@ function shop() {
   );
 }
 function destinations() {
+  const forced = s.map[s.level].filter((_, i) => reachable(s, i)).length === 1;
   return (
     '<small class="accent">' +
     s.credits +
     " CR</small><h2>" +
-    txt("Route wählen", "Choose route") +
+    (forced
+      ? txt("Weiterflug", "Onward")
+      : txt("Route wählen", "Choose route")) +
     " · " +
     (s.level + 1) +
     "/" +
@@ -967,9 +978,10 @@ function destinations() {
                 "</b><br>" +
                 v[2 + lang] +
                 (next ? "<br>50% · " + next[6] + " " + pick(next) : "") +
-                "<br>✦ " +
+                "<br>" +
+                ["", "◇ ", "✦ "][s.markets[s.level][i]] +
                 marketName(s.markets[s.level][i]),
-              "choice",
+              "choice lane" + i,
             )
           : "";
       })
@@ -978,69 +990,82 @@ function destinations() {
     txt(
       "Distanz " +
         distance(s.level + 1) +
-        " km · Die erste Wahl gilt für alle.",
+        (forced
+          ? " km · Nur diese Verbindung ist offen."
+          : " km · Die erste Wahl legt den Pfad für alle fest."),
       "Distance " +
         distance(s.level + 1) +
-        " km · First choice sets the route.",
+        (forced
+          ? " km · Only this link is open."
+          : " km · The first choice sets the route for everyone."),
     ) +
     "</p>"
   );
 }
 function starMap() {
-  let lines = "",
-    nodes = "";
-  const first = Math.max(0, Math.min(s.level - 2, s.map.length - 5));
-  for (let r = first; r < first + 5; r++)
-    for (let j = 0; j < 3; j++) {
-      const x = 70 + j * 152,
-        y = 412 - (r - first) * 91,
-        v = scenarios[s.map[r][j]];
-      if (r === 0 && j !== 1) continue;
-      if (r < first + 4)
-        for (let k = 0; k < 3; k++)
-          if (Math.abs(k - j) <= 1)
-            lines +=
-              '<line x1="' +
-              x +
-              '" x2="' +
-              (70 + k * 152) +
-              '" y1="' +
-              y +
-              '" y2="' +
-              (y - 91) +
-              '" stroke="' +
-              (s.path[r] === j && s.path[r + 1] === k ? "#ff855a" : "#686c9b") +
-              '" stroke-dasharray="4 4"/>';
-      nodes +=
-        "<g " +
-        (r === s.level && reachable(s, j)
-          ? 'class="waypoint" data-route="' + j + '" '
-          : "") +
-        'transform="translate(' +
-        x +
-        " " +
-        y +
-        ')" opacity="' +
-        ((r < s.level && s.path[r] !== j) || (r === s.level && !reachable(s, j))
-          ? 0.35
-          : 1) +
-        '"><circle r="21" fill="#121a35" stroke="' +
-        (s.path[r] === j ? "#ff855a" : v[5]) +
-        '" stroke-width="3"/><text y="7" font-size="21" fill="' +
-        v[5] +
-        '">' +
-        v[6] +
-        '</text><text y="38" font-size="12" fill="white">' +
-        pick(v) +
-        (s.markets[r][j] ? " ✦" : "") +
-        "</text></g>";
+  const graph = routeGraph(s),
+    here = s.level - 1;
+  const possible = future(graph, here, s.path[here]);
+  const all = future(graph, 0, 1);
+  const choices = [...possible[s.level]];
+  const branches = choices.map((j) => future(graph, s.level, j));
+  const vias = (row, col) =>
+    choices
+      .map((lane, i) => (branches[i][row].has(col) ? "via" + lane : ""))
+      .join(" ");
+  const x = (col) => 50 + col * 100,
+    y = (row) => (s.map.length - 1 - row) * 60 + 30;
+  const lines = [],
+    nodes = [];
+  for (let row = 0; row < s.map.length; row++) {
+    const cy = y(row);
+    const gridRow = s.map.length - row;
+    nodes.push(
+      `<span class="sectorNo" style="grid-area:${gridRow}/1;color:${row === here ? "#ffab69" : row === s.level ? "#78ffde" : "#a8b7d4"}">${String(row + 1).padStart(2, "0")}</span>`,
+    );
+    for (const col of all[row]) {
+      const cx = x(col),
+        v = scenarios[s.map[row][col]],
+        flown = s.path[row] === col;
+      const available = possible[row].has(col);
+      const next = row === s.level && available;
+      const state = flown
+        ? row === here
+          ? "here"
+          : "flown"
+        : next
+          ? "waypoint"
+          : available
+            ? "ahead"
+            : "locked";
+      for (const to of graph[row]?.[col] || []) {
+        const line =
+          flown && s.path[row + 1] === to
+            ? "flown"
+            : !available
+              ? "locked"
+              : row === here
+                ? "next"
+                : "ahead";
+        const tx = x(to);
+        const via = row === here ? "via" + to : vias(row, col);
+        lines.push(
+          `<path class="${line} ${via}" d="M${cx} ${cy - 12} C${cx} ${cy - 42} ${tx} ${cy - 18} ${tx} ${cy - 48}"/>`,
+        );
+      }
+      const market = s.markets[row][col];
+      const label = pick(v);
+      const tag = next ? "button" : "div";
+      nodes.push(`<${tag} class="stop ${state} ${vias(row, col)}" ${next ? 'data-route="' + col + '"' : ""}
+        style="grid-area:${gridRow}/${col + 2}" title="${row + 1} · ${label} · ${marketName(market)}">
+        <b style="color:${v[5]}">${v[6]}</b><span>${label.replace("Meteoritenschauer", "Meteoriten&shy;schauer")}</span><i>${market === 2 ? "✦" : market ? "◇" : ""}</i>
+      </${tag}>`);
     }
-  return (
-    '<svg class="map" viewBox="0 0 446 462" text-anchor="middle">' +
-    lines +
-    nodes +
-    "</svg>"
-  );
+  }
+  return `<section class="atlas"><div class="mapKey"><span>${txt("Geflogen", "Flown")}</span><span>${txt("Nächster Sprung", "Next jump")}</span><span>${txt("Gesperrt", "Locked")}</span></div>
+    <div class="map" style="--rows:${s.map.length}"><svg viewBox="0 0 300 ${s.map.length * 60}" preserveAspectRatio="none" aria-hidden="true">
+    ${lines.join("")}</svg>${nodes.join("")}</div>
+    <div class="mapTrade">◇ ${marketName(1)}　✦ ${marketName(2)}</div></section>`;
 }
 const pressed = new Set();
 let lastMove = 0;

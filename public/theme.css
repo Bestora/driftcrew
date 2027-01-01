@@ -426,22 +426,208 @@ h1 {
   box-shadow: inset 0 0 25px #070d22;
   border-radius: 9px;
 }
-.waypoint {
-  cursor: pointer;
-  filter: drop-shadow(0 0 6px #76dedc88);
+.atlas {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+  background: linear-gradient(180deg, #0d1934e8, #080e26d9);
+  border: 1px solid #415172;
+  border-radius: 20px;
+  padding: 10px 4px;
+  box-shadow: 0 6px 0 #070c20;
 }
-.waypoint:hover circle {
-  stroke: #fff;
-  fill: #396089;
+.mapKey,
+.mapTrade {
+  font: 13px body;
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  color: #ccd8eb;
+}
+.mapTrade {
+  color: #ffd47b;
+}
+.mapKey span::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 5px;
+  background: #627290;
+}
+.mapKey span:first-child::before {
+  background: #ffa265;
+}
+.mapKey span:nth-child(2)::before {
+  background: var(--cyan);
 }
 .map {
-  max-height: 76svh;
-  filter: drop-shadow(0 2px 4px #06091a);
+  height: clamp(470px, calc(100svh - 208px), 820px);
+  display: grid;
+  grid-template-columns: 28px repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), 1fr);
+  align-items: center;
+  position: relative;
+  container-type: inline-size;
 }
-.map text {
-  paint-order: stroke;
-  stroke: #0b1533;
-  stroke-width: 3px;
+.map svg {
+  position: absolute;
+  left: 28px;
+  top: 0;
+  width: calc(100% - 28px);
+  height: 100%;
+  pointer-events: none;
+}
+.map .sectorNo {
+  font: 13px mono;
+}
+.map path {
+  stroke: #768eb1;
+  stroke-width: 2;
+  fill: none;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+.map path.flown,
+.map path.next {
+  stroke: #ffa265;
+  stroke-width: 3;
+  stroke-dasharray: none;
+}
+.map path.next {
+  stroke: var(--cyan);
+}
+.map .stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.2em minmax(0, 1fr) 1.2em;
+  align-items: center;
+  height: 67%;
+  padding: 0 2px;
+  margin: 0 3%;
+  background: #162443;
+  border: 1px solid #50678d;
+  color: #eef6ff;
+  font: clamp(11px, 2.25cqw, 15px)/1.05 body;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.map .stop i {
+  color: #ffd47b;
+  font-style: normal;
+}
+.map .stop b {
+  font-size: 1.22em;
+}
+.map .stop.flown,
+.map .stop.here {
+  background: #3c2732;
+  border-color: #ff9b55;
+}
+.map .stop.here {
+  border-width: 2px;
+  background: #704032;
+}
+.map .locked {
+  opacity: 0.32;
+}
+.map .waypoint {
+  cursor: pointer;
+  box-shadow: 0 0 9px #76dedc66;
+  background: #123943;
+  border: 2px solid var(--cyan);
+}
+.map .waypoint:hover {
+  background: #245d66;
+  border-color: #fff;
+}
+@container (max-width:500px) {
+  .map .stop {
+    margin: 0 2%;
+    padding: 0 1px;
+    grid-template-columns: minmax(0, 1fr) 1em;
+    font-size: clamp(10px, 2.85cqw, 12px);
+    height: 70%;
+  }
+  .map .stop b {
+    display: none;
+  }
+  .map .stop:not(:has(i:not(:empty))) {
+    grid-template-columns: 1fr;
+  }
+  .map .stop i:empty {
+    display: none;
+  }
+}
+
+main:has(:is(.lane0, [data-route="0"]):is(:hover, :focus-visible))
+  .map
+  .ahead.via0 {
+  border-color: var(--cyan);
+  stroke: var(--cyan);
+  opacity: 1;
+}
+main:has(:is(.lane0, [data-route="0"]):is(:hover, :focus-visible))
+  .map
+  :is(.ahead, .waypoint, .next):not(.via0) {
+  opacity: 0.38;
+}
+
+main:has(:is(.lane1, [data-route="1"]):is(:hover, :focus-visible))
+  .map
+  .ahead.via1 {
+  border-color: var(--cyan);
+  stroke: var(--cyan);
+  opacity: 1;
+}
+main:has(:is(.lane1, [data-route="1"]):is(:hover, :focus-visible))
+  .map
+  :is(.ahead, .waypoint, .next):not(.via1) {
+  opacity: 0.38;
+}
+
+main:has(:is(.lane2, [data-route="2"]):is(:hover, :focus-visible))
+  .map
+  .ahead.via2 {
+  border-color: var(--cyan);
+  stroke: var(--cyan);
+  opacity: 1;
+}
+main:has(:is(.lane2, [data-route="2"]):is(:hover, :focus-visible))
+  .map
+  :is(.ahead, .waypoint, .next):not(.via2) {
+  opacity: 0.38;
+}
+body[data-phase="map"] main {
+  padding: 8px 0 24px;
+  row-gap: 16px;
+}
+body[data-phase="map"] h2 {
+  font-size: clamp(28px, 3vw, 42px);
+}
+@media (max-width: 850px) {
+  body[data-phase="map"] main {
+    display: flex;
+    flex-direction: column;
+    width: min(97%, 520px);
+    gap: 14px;
+  }
+  body[data-phase="map"] .card {
+    width: 100%;
+  }
+  .atlas {
+    padding: 7px 2px;
+  }
+  .mapKey,
+  .mapTrade {
+    font-size: 12px;
+    gap: 12px;
+  }
+  .map {
+    height: clamp(455px, 73svh, 670px);
+  }
 }
 .choice {
   line-height: 1.45;
