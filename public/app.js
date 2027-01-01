@@ -1,4 +1,6 @@
-import { bots, resizeTeam } from "./crew.js";
+import { charge, ready } from "./charge.js";
+import { playback } from "./motion.js";
+import { bots, needs, resizeTeam } from "./crew.js";
 import { training } from "./training.js";
 import { audioToggle, audioFrame } from "./sound.js";
 import { deck, avatar } from "./deck.js";
@@ -37,6 +39,9 @@ const $ = (q) => document.querySelector(q),
   host = !pad && (window.dev ? hash.startsWith("host-") : !hash);
 const remember = (k, v) => (sessionStorage[k] ??= v);
 const id = host ? "host" : remember("player", crypto.randomUUID());
+const playbackView = playback(id, window.dev ? 95 : 165);
+let moveId = Number(sessionStorage.moveId || 0),
+  autoRoom;
 const pairToken = remember("pairToken", crypto.randomUUID());
 const keys = new Map();
 document.body.classList.toggle("pad", pad);
@@ -106,6 +111,11 @@ function receive(m) {
     last = Date.now();
     s = m.state;
     stamp = s.stamp;
+    moveId = Math.max(
+      moveId,
+      (pad ? s.crew[owner]?.padMoveId : s.crew[id]?.moveId) || 0,
+    );
+    if (!pad) playbackView.receive(s, performance.now());
   }
   if (host && m.action) {
     const { id, name, station, owner, pairKey, pairToken } = m.action;
@@ -115,6 +125,7 @@ function receive(m) {
         return;
       p.phone = Date.now();
       p.mobileStation = station;
+      if (m.action.type === "go") input(s, p, m.action);
       if (
         ["solve", "repair", "event"].includes(m.action.type) &&
         allowed(s, p, m.action)
@@ -163,7 +174,8 @@ function connect() {
   ));
   ws.onopen = () => {
     send = (m) => {
-      if (ws.readyState === 1) ws.send(JSON.stringify(m));
+      if (ws.readyState === 1 && (!m.state || ws.bufferedAmount < 8192))
+        ws.send(JSON.stringify(m));
     };
     send({ auth: host ? hash.slice(5) : hash });
     hello();
@@ -192,7 +204,16 @@ else if (!window.dev) {
     });
     send = (m) => {
       channel.postMessage(m);
-      relay(m, "update");
+      relay(
+        m,
+        m.state
+          ? "state"
+          : !m.action?.type
+            ? "hello"
+            : ["walk", "go"].includes(m.action.type)
+              ? "motion"
+              : "action",
+      );
     };
     hello();
   });
@@ -201,6 +222,11 @@ setInterval(hello, 2200);
 addEventListener("pagehide", save);
 function action(type, data = {}) {
   const a = { ...pilot(), type, turn: s.turn, ...data };
+  if (type === "walk" || type === "go") {
+    a.moveId = ++moveId;
+    sessionStorage.moveId = moveId;
+    if (!host && !pad) playbackView.command(s, a, performance.now());
+  }
   if (host) {
     input(s, s.crew[id], a);
     if (allowed(s, s.crew[id], a)) act(s, id, a);
@@ -231,9 +257,19 @@ setInterval(() => {
         keys.delete(k);
       }
     tick(s, Math.min(0.5, (now - prev) / 1000));
-    if (now - pub > (window.dev ? 105 : 350)) {
+    const moving =
+      s.phase === "flight" &&
+      Object.values(s.crew).some((p) => p.walking || p.path?.length);
+    if (
+      now - pub >=
+      (moving ? (window.dev ? 50 : 110) : window.dev ? 105 : 350)
+    ) {
       s.stamp = Date.now();
-      send({ state: s });
+      // Guests need only the current puzzle at each station.
+      const bags = Object.fromEntries(
+        Object.entries(s.bags || {}).map(([k, bag]) => [k, bag.slice(0, 1)]),
+      );
+      send({ state: { ...s, bags } });
       save();
       pub = now;
     }
@@ -558,7 +594,15 @@ function render() {
 }
 function animate(t) {
   if (s) draw(s, t);
-  if ($("#deck")) deck($("#deck"), s, host && tv ? "" : id, partName, t);
+  if ($("#deck"))
+    deck(
+      $("#deck"),
+      host ? s : playbackView.view(s, t),
+      host && tv ? "" : id,
+      partName,
+      t,
+      hints,
+    );
   if ($("#portrait"))
     avatar(
       $("#portrait"),
@@ -592,6 +636,15 @@ function handle(a) {
     tv = !tv;
     sessionStorage.tv = tv ? "yes" : "no";
     signature = "";
+  }
+  if (a === "recharge") {
+    const task = $("#task");
+    if (task) {
+      task.dataset.manual = task.dataset.key;
+      task.dataset.key = "";
+      render();
+    }
+    return;
   }
   if (a === "use") {
     opened = !opened;
@@ -839,6 +892,7 @@ function starMap() {
 const pressed = new Set();
 let lastMove = 0;
 function motion() {
+  autoRoom = null;
   lastMove = performance.now();
   action("walk", {
     dx: +pressed.has("d") - pressed.has("a"),
@@ -846,6 +900,13 @@ function motion() {
   });
 }
 function travel(slot) {
+  const me = s.crew[pad ? owner : id];
+  if (!me || s.phase !== "flight") return;
+  if (pad && !me.path?.length && at(s, me) === slot) return;
+  autoRoom =
+    !pad && matchMedia("(max-width:850px), (pointer:coarse)").matches
+      ? { slot, turn: s.turn, seq: moveId + 1 }
+      : null;
   opened = false;
   pressed.clear();
   action("go", { slot });
@@ -883,7 +944,43 @@ window.onblur = () => {
     motion();
   }
 };
+function alerts(s) {
+  const hints = new Map();
+  for (const { slot, type, station, urgency } of needs(s)) {
+    const event = type === "event";
+    const repair = type === "repair";
+    const deadline = event
+      ? s.event.until
+      : !repair && station === 1
+        ? s.rocks[0]
+        : null;
+    const seconds =
+      deadline == null
+        ? ""
+        : " " + Math.max(0, Math.ceil(deadline - s.time)) + "s";
+    const label = repair
+      ? txt("Reparatur", "Repair")
+      : event
+        ? txt("Alarm", "Alert")
+        : [
+            txt("Schub", "Thrust"),
+            txt("Feuer", "Fire"),
+            txt("Laden", "Charge"),
+            "Boost",
+            txt("Hülle", "Hull"),
+          ][station];
+    const urgent = repair || event || urgency >= 90;
+    hints.set(slot, {
+      label: label + seconds,
+      urgent,
+      color: urgent ? "#ff796b" : "#ffd070",
+    });
+  }
+  return hints;
+}
+let hints = new Map();
 function flight() {
+  hints = alerts(s);
   const me = s.crew[pad ? owner : id],
     room = at(s, me),
     k = base.indexOf(room);
@@ -891,11 +988,19 @@ function flight() {
   const broken = s.broken.includes(room);
   const emergency = s.event && scenarios[s.event.type][4] === k && !broken;
   const can = broken || k >= 0;
-  if (!can) opened = false;
-  const active = can && (pad || opened);
+  const dest = me?.path?.at(-1);
+  if (!can || dest != null) opened = false;
+  if (autoRoom && (autoRoom.turn !== s.turn || me?.moveId > autoRoom.seq))
+    autoRoom = null;
+  if (autoRoom && me?.moveId === autoRoom.seq && dest == null) {
+    opened = can && autoRoom.slot === room;
+    autoRoom = null;
+  }
+  const active = can && dest == null && (pad || opened);
   const sig = JSON.stringify([
     "flight",
     room,
+    dest,
     active,
     s.turn,
     s.broken,
@@ -916,21 +1021,36 @@ function flight() {
       ' class="card">' +
       (pad ? "" : btn("use", "×", "exit")) +
       '<small id="job"></small><div id="task"></div></div></div>' +
-      (!pad && !(host && tv)
+      (!(host && tv)
         ? '<div class="controls"><div class="jump">' +
           base
             .concat(s.mods.map((m) => m.slot))
             .map((slot, i) =>
               btn(
                 "go" + slot,
-                (s.broken.includes(slot) ? "⚠ " : i < 5 ? i + 1 + " " : "") +
-                  partName(slot),
-                room === slot ? "active" : "",
+                (s.broken.includes(slot)
+                  ? "⚠ "
+                  : i < 5
+                    ? '<span class="shortcut">' + (i + 1) + " </span>"
+                    : "") +
+                  partName(slot) +
+                  '<span class="hint"></span>',
+                dest === slot ? "target" : room === slot ? "active" : "",
               ),
             )
             .join("") +
           "</div>" +
-          (can
+          (dest != null
+            ? '<span class="travel">' +
+              txt("Unterwegs zu ", "Walking to ") +
+              partName(dest) +
+              "</span>"
+            : pad && !can && room >= 0
+              ? '<span class="travel">' +
+                tr(bonus[s.mods.find((m) => m.slot === room).type]) +
+                "</span>"
+              : "") +
+          (!pad && can && dest == null
             ? btn(
                 "use",
                 "E · " +
@@ -953,6 +1073,29 @@ function flight() {
       $("#task").replaceWith(prevTask);
       $("#job").textContent = prevLabel;
     }
+  }
+  for (const button of ui.querySelectorAll(".jump button")) {
+    const slot = Number(button.dataset.a.slice(2));
+    const hint = hints.get(slot);
+    const index = base.indexOf(slot);
+    if (index >= 0) {
+      const amount = Math.round(charge(s, index) * 100) + "%";
+      button.classList.add("meter");
+      if (button.style.getPropertyValue("--charge") !== amount)
+        button.style.setProperty("--charge", amount);
+    }
+    const badge = button.querySelector(".hint");
+    const text = hint ? (hint.urgent ? "! " : "") + hint.label : "";
+    const status =
+      text ||
+      (index >= 0 && charge(s, index) > 0
+        ? (ready(s, index) ? "✓ " : "") +
+          Math.ceil(charge(s, index) * 100) +
+          "%"
+        : "");
+    if (badge.textContent !== status) badge.textContent = status;
+    button.classList.toggle("urgent", !!hint?.urgent);
+    button.classList.toggle("needed", !!hint && !hint.urgent);
   }
   const q = s.quest;
   $("#sector").textContent = tr("SEKTOR") + " 0" + s.level;
@@ -980,29 +1123,36 @@ function flight() {
   );
   $("#money").textContent = s.credits + " CR";
   const v = s.event && scenarios[s.event.type];
-  const hazard = s.rocks.length
-    ? "☄ " + s.rocks.length + " · " + Math.ceil(s.rocks[0] - s.time) + "s  "
-    : "";
-  $("#incident").textContent =
-    hazard +
-    (v
-      ? v[6] +
+  const warnings = [];
+  if (s.rocks.length && (!s.ammo || s.broken.includes(6)))
+    warnings.push("☄ Laser · " + Math.ceil(s.rocks[0] - s.time) + "s");
+  if (v)
+    warnings.push(
+      v[6] +
         " " +
         pick(v) +
         " · " +
         v[2 + lang] +
         " · " +
         Math.ceil(s.event.until - s.time) +
-        "s"
-      : s.outcome?.until > s.time
-        ? s.outcome.success
-          ? "+15 CR"
-          : txt("Zeit abgelaufen", "Time up")
-        : s.broken.length
-          ? "⚠ " + s.broken.map(partName).join(" · ")
-          : s.thrust > 0
-            ? txt("Kurs stabil", "On course")
-            : txt("Steuer bedienen, um zu fliegen", "Use the helm to fly"));
+        "s",
+    );
+  if (s.broken.length)
+    warnings.push(
+      "⚠ " +
+        txt("Reparieren", "Repair") +
+        " · " +
+        s.broken.map(partName).join(" · "),
+    );
+  $("#incident").textContent =
+    warnings.join("  /  ") ||
+    (s.outcome?.until > s.time
+      ? s.outcome.success
+        ? "+15 CR"
+        : txt("Zeit abgelaufen", "Time up")
+      : s.thrust > 0
+        ? txt("Kurs stabil", "On course")
+        : txt("Steuer bedienen, um zu fliegen", "Use the helm to fly"));
   $("#mission").textContent =
     (me
       ? me.name +
@@ -1029,7 +1179,15 @@ function flight() {
     s.turn,
     broken ? "repair" : emergency ? "event" : s.tasks[k],
   ].join(":");
-  if (taskEl.dataset.key === key && taskEl.dataset.wait !== key) return;
+  const full = !broken && !emergency && ready(s, k);
+  const idle =
+    !broken &&
+    !emergency &&
+    !hints.has(room) &&
+    charge(s, k) > 0 &&
+    taskEl.dataset.manual !== key;
+  if (taskEl.dataset.key === key && taskEl.dataset.wait !== key && !full)
+    return;
   taskEl.dataset.key = key;
   const kind = emergency
     ? jobs[s.event.type]
@@ -1044,38 +1202,39 @@ function flight() {
         ? pick(v)
         : [
             txt("Schub", "Thrust"),
-            "Laser",
+            txt("2 Salven", "2 volleys"),
             tr("Schild"),
             "Boost",
-            txt("Hülle +15", "Hull +15"),
+            txt("Auto-Reparatur", "Auto repair"),
           ][k]);
-  const wait = () =>
-    !broken &&
-    !emergency &&
-    [
-      s.dist + s.thrust >= 99.999,
-      !s.rocks.length,
-      s.shield >= 60,
-      s.boost > s.time + 5,
-      s.hp >=
-        100 +
-          s.mods.filter((m) => m.type === 1 && !s.broken.includes(m.slot))
-            .length *
-            25,
+  if (full || idle) {
+    const value = [
+      Math.round(s.dist + s.thrust) + "%",
+      (s.ammo || 0) + "/4",
+      s.shield + "/60",
+      Math.ceil(s.boost - s.time) + "s",
+      (s.spares || 0) + "/60",
     ][k];
-  if (wait()) {
-    if (taskEl.dataset.wait === key) return;
-    taskEl.dataset.wait = key;
-    taskEl.innerHTML =
-      "<p>" +
+    const summary =
       [
-        txt("Kurs vollständig", "Course set"),
-        tr("Kein Ziel in Reichweite"),
-        txt("Schild voll", "Shield full"),
-        "Boost ✓",
-        txt("Hülle intakt", "Hull intact"),
+        txt("Kurs programmiert", "Course set"),
+        txt("Automatik · Salven", "Auto fire · Volleys"),
+        tr("Schild"),
+        "Boost",
+        txt("Auto-Reparatur", "Auto repair"),
       ][k] +
-      "</p>";
+      " · " +
+      value;
+    if (taskEl.dataset.wait !== key || taskEl.dataset.full !== String(full)) {
+      taskEl.dataset.wait = key;
+      taskEl.dataset.full = String(full);
+      taskEl.innerHTML =
+        '<p class="charged"></p>' +
+        (full ? "" : btn("recharge", txt("Nachladen", "Top up")));
+    }
+    const label = taskEl.querySelector(".charged");
+    if (label.textContent !== "✓ " + summary)
+      label.textContent = "✓ " + summary;
     return;
   }
   delete taskEl.dataset.wait;

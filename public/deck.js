@@ -15,7 +15,7 @@ const white = "#e5f4fb",
   dark = "#202b45",
   ice = "#99afc9";
 const views = new Map();
-export function deck(canvas, s, id, name, t) {
+export function deck(canvas, s, id, name, t, hints) {
   const c = canvas.getContext("2d"),
     all = rooms(s);
   const left = Math.min(...all.map((i) => center(i).x)) - 108,
@@ -146,6 +146,7 @@ export function deck(canvas, s, id, name, t) {
       for (let j of [-15, 10]) box(67, j, 15, 4, navy);
     }
     const alarm = s.broken.includes(i);
+    const hint = hints?.get(i);
     const col = alarm
       ? "#ff634a"
       : {
@@ -155,7 +156,8 @@ export function deck(canvas, s, id, name, t) {
           8: "#64e5ff",
           12: "#51edb2",
         }[i] || "#ebce7d";
-    if (current === i || alarm) glow(0, 0, 106, col);
+    if (current === i || hint) glow(0, 0, 106, hint?.color || col);
+    if (hint) panel(-75, -60, 150, 123, hint.color, 16);
     panel(-73, -58, 146, 119, navy, 14);
     panel(-70, -56, 140, 113, metal, 13);
     panel(-70, -56, 140, 106, current === i ? col : ice, 13);
@@ -197,7 +199,8 @@ export function deck(canvas, s, id, name, t) {
       for (let a = 0; a < 4; a++) box(j * 65 - 2, -14 + a * 8, 5, 4, metal);
     }
     box(-28, -53, 56, 13, navy);
-    if (!all.includes(i - 5)) text(name(i).toUpperCase(), 0, -43, 8, col);
+    if (!hint && !all.includes(i - 5))
+      text(name(i).toUpperCase(), 0, -43, 8, col);
     box(-44, 32, 88, 2, col + "77");
     for (let a of [-1, 1]) {
       panel(a * 45 - 10, -36, 20, 18, navy, 3);
@@ -341,7 +344,15 @@ export function deck(canvas, s, id, name, t) {
   }
   for (const i of all) {
     const { x, y } = center(i);
-    if (all.includes(i - 5)) {
+    const hint = hints?.get(i);
+    if (hint) {
+      const label = (hint.urgent ? "! " : "") + hint.label;
+      const w = Math.max(42, label.length * 5.6 + 10);
+      panel(x + 65 - w, y - 55, w, 17, hint.color, 4);
+      panel(x + 67 - w, y - 53, w - 4, 13, navy, 3);
+      text(label, x + 65 - w / 2, y - 43, 9, hint.color);
+    }
+    if (hint || all.includes(i - 5)) {
       panel(x - 64, y - 52, 43, 13, navy, 2);
       text(
         name(i).toUpperCase(),
@@ -390,8 +401,11 @@ export function deck(canvas, s, id, name, t) {
       crowd = Math.min(group.length, 4);
     const dx = ((n % 4) - (crowd - 1) / 2) * 28;
     const dy = group.length > 4 ? (n < 4 ? -13 : 22) : 0;
-    v.x += (p.x + dx - v.x) * 0.32;
-    v.y += (p.y + dy - v.y) * 0.32;
+    const blend =
+      v.time == null ? 1 : 1 - Math.exp(-Math.max(0, t - v.time) / 40);
+    v.time = t;
+    v.x += (p.x + dx - v.x) * blend;
+    v.y += (p.y + dy - v.y) * blend;
     views.set(k, v);
     c.save();
     c.translate(Math.round(v.x), Math.round(v.y));

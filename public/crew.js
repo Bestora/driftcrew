@@ -18,19 +18,10 @@ export function resizeTeam(s, delta) {
   const [name, role, skin, gear] = team[n];
   s.crew["npc" + n] = { name, role, skin, gear, bot: true, xp: 0, station: 2 };
 }
-export function helpers(s, act) {
-  const team = bots(s);
-  if (!team.length) return;
-  // People have first dibs, including rooms they're walking towards.
-  const taken = new Set();
-  for (const p of Object.values(s.crew))
-    if (!p.bot) {
-      taken.add(at(s, p));
-      if (p.path?.length) taken.add(p.path.at(-1));
-    }
+export function needs(s) {
   const jobs = [];
   function add(slot, type, urgency) {
-    if (taken.has(slot) || jobs.some((j) => j.slot === slot)) return;
+    if (jobs.some((j) => j.slot === slot)) return;
     jobs.push({ slot, type, urgency, station: stations.indexOf(slot) });
   }
   const trouble = s.event ? stations[scenarios[s.event.type][4]] : -1;
@@ -42,16 +33,30 @@ export function helpers(s, act) {
     );
   if (trouble >= 0)
     add(trouble, "event", s.event.until - s.time < 8 ? 125 : 89);
-  if (s.rocks.length) add(6, "solve", s.rocks[0] - s.time < 5 ? 120 : 95);
-  if (s.thrust + s.dist < 99.99 && s.thrust < 24)
+  if (s.rocks.length && !s.ammo)
+    add(6, "solve", s.rocks[0] - s.time < 5 ? 120 : 95);
+  if (s.thrust + s.dist < 99.99 && s.thrust < 9)
     add(8, "solve", s.thrust < 3 ? 94 : 60);
-  if (s.shield <= 42) add(7, "solve", s.shield < 25 ? 85 : 55);
+  if (s.shield < 25) add(7, "solve", 85);
   const cap =
     100 +
     25 *
       s.mods.filter((m) => m.type === 1 && !s.broken.includes(m.slot)).length;
-  if (s.hp < cap) add(12, "solve", s.hp < 38 ? 117 : 68);
+  if (s.hp < cap && !s.spares) add(12, "solve", s.hp < 38 ? 117 : 68);
   if (s.boost < s.time && s.thrust > 6) add(2, "solve", 35);
+  return jobs;
+}
+export function helpers(s, act) {
+  const team = bots(s);
+  if (!team.length) return;
+  // People have first dibs, including rooms they're walking towards.
+  const taken = new Set();
+  for (const p of Object.values(s.crew))
+    if (!p.bot) {
+      taken.add(at(s, p));
+      if (p.path?.length) taken.add(p.path.at(-1));
+    }
+  const jobs = needs(s).filter((j) => !taken.has(j.slot));
   // Keep accepted jobs stable so urgent events cannot make two bots oscillate.
   for (const [id, p] of team) {
     const job = jobs.find((j) => j.slot === p.target && j.type === p.job);

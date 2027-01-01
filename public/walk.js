@@ -47,6 +47,13 @@ export function route(s, start, end) {
 }
 export function input(s, p, a) {
   if (!p || s.phase !== "flight" || a.turn !== s.turn) return;
+  if (a.type !== "walk" && a.type !== "go") return;
+  if (a.moveId != null) {
+    const field = a.owner ? "padMoveId" : "moveId";
+    if (!Number.isSafeInteger(a.moveId) || a.moveId <= (p[field] || 0)) return;
+    p[field] = a.moveId;
+    if (!a.owner) p.moveTime = s.time;
+  }
   if (
     a.type === "walk" &&
     [-1, 0, 1].includes(a.dx) &&

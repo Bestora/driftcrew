@@ -30,7 +30,7 @@ test("Doppelte Nachrichten, Pause und Rechte", () => {
   const s = launch();
   solve(s, 0);
   act(s, "pilot", { type: "solve", station: 0, turn: s.turn, seq: 0 });
-  assert.equal(s.thrust, 10);
+  assert.equal(s.thrust, 35);
   act(s, "pilot", { type: "pause" });
   tick(s, 1);
   assert.equal(s.dist, 3);
@@ -41,7 +41,7 @@ test("Doppelte Nachrichten, Pause und Rechte", () => {
 test("Fünf Sektoren, vier Anbauten und Sieg", () => {
   const s = launch();
   for (let i = 0; i < 5; i++) {
-    for (let j = 0; j < 10; j++) solve(s, 0);
+    for (let j = 0; j < 3; j++) solve(s, 0);
     for (let t = 0; t < 350; t++) {
       tick(s, 0.1);
       if (s.event)
@@ -74,7 +74,7 @@ test("Schild verhindert Defekte und Laser räumt Asteroiden ab", () => {
   solve(s, 2);
   s.rocks = [0, 2];
   tick(s, 0.1);
-  assert.equal(s.shield, 10);
+  assert.equal(s.shield, 25);
   assert.equal(s.hp, 100);
   assert.equal(s.broken.length, 0);
   solve(s, 1);
@@ -96,7 +96,7 @@ test("Wege um Ecken und Bedienung vor Ort", () => {
 test("Ereignis, Auftrag und Level", () => {
   const s = launch();
   s.crew.a = { role: 0 };
-  s.quest = { k: 0, n: 0, goal: 5 };
+  s.quest = { k: 0, n: 0, goal: 2 };
   s.due = 0;
   tick(s, 0.1);
   act(s, "a", {
@@ -107,7 +107,7 @@ test("Ereignis, Auftrag und Level", () => {
   assert.equal(s.event, null);
   for (let i = 0; i < 5; i++)
     act(s, "a", { type: "solve", station: 0, seq: i, turn: s.turn });
-  assert.equal(s.crew.a.xp, 6);
+  assert.equal(s.crew.a.xp, 4);
   assert.equal(s.credits, 75);
 });
 test("Route und einmaliger Kauf", () => {
@@ -157,7 +157,7 @@ test("Alle 54 Minispiele sind erreichbar, kein Doppel beim Nachziehen", () => {
 test("Stationen ziehen nur bei erfolgreicher Aktion eine neue Aufgabe", () => {
   const s = launch();
   const first = structuredClone(s.bags);
-  solve(s, 1);
+  solve(s, 9);
   assert.deepEqual(s.bags, first);
   solve(s, 0);
   assert.deepEqual(s.bags[0], first[0].slice(1));
@@ -192,7 +192,8 @@ test("Helfer laufen zum Steuer, geben Menschen Vorrang und stoppen in der Pause"
   act(s, "host", { type: "pause" });
   for (let i = 0; i < 50; i++) tick(s, 0.1);
   assert.ok(s.dist > 0);
-  assert.equal(at(s, s.crew.npc0), 8);
+  assert.equal(s.tasks[0], 1);
+  assert.notEqual(s.crew.npc0.target, 8);
 });
 test("NPC repariert vor Ort und kauft nichts in der Werft", () => {
   const s = launch();
@@ -240,4 +241,90 @@ test("Live-Update ergänzt den alten Aufgabenvorrat genau einmal und behält die
       new Set([...previous[k], ...pools[k].filter((id) => expansion[id])]),
     );
   }
+});
+
+import { playback } from "./public/motion.js";
+test("Späte Bewegungen überschreiben weder Stopp noch neues Handyziel", () => {
+  const s = launch(),
+    p = { x: 0, y: 0 };
+  const walk = { type: "walk", turn: s.turn, dx: 1, dy: 0, moveId: 1 };
+  input(s, p, { ...walk, dx: 0, moveId: 2 });
+  input(s, p, walk);
+  assert.equal(p.dx, 0);
+  const go = { type: "go", turn: s.turn, owner: "host", slot: 2, moveId: 2 };
+  input(s, p, go);
+  input(s, p, { ...go, moveId: 1, slot: 6 });
+  assert.equal(p.path.at(-1), 2);
+});
+test("Gast läuft sofort, ignoriert alte Position und gleicht mit dem Host ab", () => {
+  const s = launch(),
+    player = { x: 0, y: 0 };
+  s.stamp = 1000;
+  s.crew = { me: player };
+  const view = playback("me", 95);
+  view.receive(s, 0);
+  view.command(s, { turn: s.turn, type: "walk", dx: 1, dy: 0, moveId: 1 }, 0);
+  view.receive({ ...s, stamp: 1060 }, 60);
+  assert.ok(Math.abs(view.view(s, 100).crew.me.x - 14.8) < 1e-6);
+  assert.deepEqual(player, { x: 0, y: 0 });
+  view.command(s, { turn: s.turn, type: "walk", dx: 0, dy: 0, moveId: 2 }, 100);
+  const ack = {
+    ...s,
+    stamp: 1250,
+    crew: { me: { x: 13, y: 0, moveId: 2, moveTime: 0 } },
+  };
+  view.receive(ack, 250);
+  assert.equal(view.view(ack, 260).crew.me.x, 13);
+});
+test("Andere Figuren bewegen sich zwischen Paketen, auch bei schwankender Laufzeit", () => {
+  const s = launch(),
+    view = playback("me", 100);
+  s.crew = { other: { x: 0, y: 0 } };
+  s.stamp = 1000;
+  view.receive(s, 0);
+  const next = { ...s, crew: { other: { x: 14, y: 0 } }, stamp: 1100 };
+  view.receive(next, 120);
+  assert.equal(view.view(next, 150).crew.other.x, 7);
+  assert.equal(view.view(next, 200).crew.other.x, 14);
+});
+import { charge, ready } from "./public/charge.js";
+import { needs } from "./public/crew.js";
+test("Vorräte laden, abriegeln und automatisch nutzen", () => {
+  const s = launch();
+  for (const k of [0, 1, 2, 3, 4]) {
+    for (let i = 0; i < 5; i++) solve(s, k);
+    assert.ok(ready(s, k));
+  }
+  assert.deepEqual(s.tasks, [3, 2, 2, 2, 2]);
+  assert.equal(s.thrust, 100);
+  assert.equal(s.ammo, 4);
+  assert.equal(s.spares, 60);
+  s.hp = 74;
+  s.rocks = [1, 3];
+  tick(s, 0.1);
+  assert.equal(s.hp, 100);
+  assert.equal(s.spares, 34);
+  assert.equal(s.ammo, 3);
+  assert.deepEqual(s.rocks, [3]);
+  assert.ok(!needs(s).some((j) => j.slot === 6));
+  tick(s, 0.1);
+  assert.equal(charge(s, 1), 0.5);
+  assert.equal(s.rocks.length, 0);
+  assert.deepEqual(s.tasks, [3, 2, 2, 2, 2]);
+});
+test("Defekte sperren die Automatik, Reparatur reaktiviert sie", () => {
+  const s = launch();
+  solve(s, 1);
+  solve(s, 4);
+  s.hp = 80;
+  s.rocks = [5];
+  s.broken = [6, 12];
+  tick(s, 0.1);
+  assert.equal(s.hp, 80);
+  assert.equal(s.rocks.length, 1);
+  assert.equal(needs(s).find((j) => j.slot === 6).type, "repair");
+  act(s, "pilot", { type: "repair", turn: s.turn, slot: 6 });
+  tick(s, 0.1);
+  assert.equal(s.rocks.length, 0);
+  assert.equal(s.ammo, 1);
 });

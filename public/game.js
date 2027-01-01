@@ -1,3 +1,4 @@
+import { ready } from "./charge.js";
 import { helpers, resizeTeam } from "./crew.js";
 import { prepare, deal } from "./pool.js";
 import { economy, buy, market, contract, reward, rank } from "./trade.js";
@@ -23,6 +24,9 @@ export const fresh = () => ({
   phase: "lobby",
   bags: null,
   boost: 0,
+  gunner: 0,
+  ammo: 0,
+  spares: 0,
   crew: {},
   level: 1,
   thrust: 0,
@@ -128,7 +132,7 @@ export function act(s, id, a) {
       level: s.level + 1,
       thrust: s.cell,
       cell: 0,
-      quest: contract(),
+      quest: contract(s),
       dist: 0,
       next: s.time + 6,
       due: s.time + 10,
@@ -158,30 +162,41 @@ export function act(s, id, a) {
   )
     return;
   if (s.broken.includes(stations[k])) return;
-  if (
-    (k === 0 && s.dist + s.thrust >= 99.999) ||
-    (k === 2 && s.shield >= 60) ||
-    (k === 3 && s.boost > s.time + 5) ||
-    (k === 4 && s.hp >= 100 + power(s, 1) * 25)
-  )
-    return;
+  if (ready(s, k)) return;
   if (k === 0)
     s.thrust = Math.min(
       100 - s.dist,
-      s.thrust + 10 + skill(0) + 2.5 * power(s, 0),
+      s.thrust + 35 + skill(0) + 8.75 * power(s, 0),
     );
-  if (k === 1 && !s.rocks.length) return;
-  if (k === 1) s.rocks.splice(0, 1 + power(s, 2) + s.laser);
+  if (k === 1) {
+    s.ammo = Math.min(4, (s.ammo || 0) + 2);
+    s.gunner = skill(2);
+    fire(s);
+  }
   if (k === 2)
-    s.shield = Math.min(60, s.shield + 15 + 2 * skill(3) + 10 * power(s, 3));
-  if (k === 3) s.boost = s.time + 10;
-  if (k === 4)
-    s.hp = Math.min(100 + power(s, 1) * 25, s.hp + 15 + skill(1) * 3);
-  if (k === 1) s.credits += 2 + skill(2);
+    s.shield = Math.min(60, s.shield + 30 + 2 * skill(3) + 10 * power(s, 3));
+  if (k === 3) s.boost = Math.max(s.time, s.boost) + 15;
+  if (k === 4) {
+    s.spares = Math.min(60, (s.spares || 0) + 30 + skill(1) * 3);
+    mend(s);
+  }
   reward(s, player, k);
   deal(s, k);
   s.tasks[k]++;
   s.flash = { id, k, end: s.time + 0.8 };
+}
+function fire(s) {
+  if (!s.ammo || !s.rocks.length || s.broken.includes(6)) return;
+  s.ammo--;
+  s.rocks.splice(0, 1 + power(s, 2) + s.laser);
+  s.credits += 2 + (s.gunner || 0);
+  s.flash = { k: 1, end: s.time + 0.8 };
+}
+function mend(s) {
+  if (!s.spares || s.broken.includes(12)) return;
+  const amount = Math.max(0, Math.min(s.spares, 100 + 25 * power(s, 1) - s.hp));
+  s.hp += amount;
+  s.spares -= amount;
 }
 export function tick(s, dt) {
   prepare(s);
@@ -191,6 +206,7 @@ export function tick(s, dt) {
   incident(s);
   if (s.phase === "flight") helpers(s, act);
   if (s.phase !== "flight") return;
+  if (s.boost > s.time && !s.thrust) s.boost += dt;
   const move = Math.min(s.thrust, dt * (s.boost > s.time ? 5 : 3));
   s.dist += move;
   s.thrust -= move;
@@ -213,6 +229,8 @@ export function tick(s, dt) {
         9 - s.level - 0.8 * Object.values(s.crew).filter((p) => !p.bot).length,
       );
   }
+  fire(s);
+  mend(s);
   if (s.time >= s.rocks[0]) {
     s.rocks.shift();
     if (s.shield < 25) {

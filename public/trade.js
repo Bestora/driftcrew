@@ -41,9 +41,12 @@ export function economy() {
   };
 }
 export const market = (s) => s.markets[s.level][s.path.at(-1)];
-export function contract() {
-  const k = Math.floor(Math.random() * 3);
-  return { k, n: 0, goal: [5, 2, 3][k] };
+export function contract(s) {
+  const options = [0];
+  if (!s?.ammo) options.push(1);
+  if (!s || s.shield < 60) options.push(2);
+  const k = options[Math.floor(Math.random() * options.length)];
+  return { k, n: 0, goal: k === 0 ? 2 : 1 };
 }
 export function buy(s, i) {
   if (!s.stock.includes(i) || goods[i][2] > s.credits) return;

@@ -721,3 +721,120 @@ body[data-phase="win"] .card {
     width: 68px;
   }
 }
+
+.jump button.target {
+  border-color: var(--cyan);
+  color: var(--cyan);
+  background: #193744;
+}
+.travel {
+  color: var(--cyan);
+  font: 14px mono;
+}
+.pad .jump::before,
+.pad .shortcut {
+  display: none;
+}
+.pad .controls {
+  flex-direction: column;
+}
+@media (max-width: 850px), (pointer: coarse) {
+  .jump::before,
+  .shortcut {
+    display: none;
+  }
+  .flight .controls {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .flight .jump {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: min(100%, 520px);
+    gap: 6px;
+  }
+  .flight .jump button {
+    font-size: clamp(12px, 3.65vw, 16px);
+    min-height: 44px;
+    padding: 4px;
+    overflow-wrap: anywhere;
+  }
+  .flight .bridge {
+    display: flex;
+    flex-direction: column;
+  }
+  .flight .telemetry {
+    order: -3;
+  }
+  .flight #incident {
+    order: -2;
+  }
+  .flight .controls {
+    order: -1;
+  }
+  .flight .viewport {
+    width: 100%;
+  }
+}
+.jump .hint {
+  display: block;
+  font:
+    bold 12px/1.3 mono,
+    monospace;
+  letter-spacing: 0;
+  color: var(--signal);
+}
+.jump button.urgent {
+  --signal: #ff907e;
+  background-color: #421f30;
+}
+.jump button.needed {
+  --signal: #ffcf77;
+}
+.jump button:is(.urgent, .needed) {
+  border-color: var(--signal);
+  box-shadow: inset 0 -3px var(--signal);
+}
+.jump button:is(.active, .target) {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+.jump button.target {
+  color: var(--cyan);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .jump .urgent .hint {
+    animation: beacon 1.5s ease-in-out infinite alternate;
+  }
+  @keyframes beacon {
+    to {
+      color: #fff3dd;
+      text-shadow: 0 0 8px #ff674e;
+    }
+  }
+}
+.jump .meter {
+  position: relative;
+  padding-bottom: 10px;
+}
+.jump .meter::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  left: 9%;
+  width: 82%;
+  height: 3px;
+  border-radius: 4px;
+  background: linear-gradient(
+    90deg,
+    #69efd5 var(--charge),
+    #555877 var(--charge)
+  );
+}
+.jump .hint {
+  color: var(--signal, #84f1d8);
+}
+#task .charged {
+  color: #81ffdb;
+  font-weight: bold;
+}
