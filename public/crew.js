@@ -1,3 +1,4 @@
+import { hullLimit } from "./ship.js";
 import { stations, at, input, allowed } from "./walk.js";
 import { scenarios } from "./routes.js";
 
@@ -31,6 +32,8 @@ export function needs(s) {
       "repair",
       slot === trouble || slot === 8 ? 130 : slot === 6 ? 110 : 78,
     );
+  if (s.service)
+    add(s.service.slot, "maintain", s.time >= s.service.until ? 102 : 62);
   if (trouble >= 0)
     add(trouble, "event", s.event.until - s.time < 8 ? 125 : 89);
   if (s.rocks.length && !s.ammo)
@@ -38,10 +41,7 @@ export function needs(s) {
   if (s.thrust + s.dist < 99.99 && s.thrust < 9)
     add(8, "solve", s.thrust < 3 ? 94 : 60);
   if (s.shield < 25) add(7, "solve", 85);
-  const cap =
-    100 +
-    25 *
-      s.mods.filter((m) => m.type === 1 && !s.broken.includes(m.slot)).length;
+  const cap = hullLimit(s);
   if (s.hp < cap && !s.spares) add(12, "solve", s.hp < 38 ? 117 : 68);
   if (s.boost < s.time && s.thrust > 6) add(2, "solve", 35);
   return jobs;
@@ -103,7 +103,7 @@ export function helpers(s, act) {
       slot: p.target,
       station: p.station,
       turn: s.turn,
-      seq: s.tasks[p.station],
+      seq: p.job === "maintain" ? s.service?.seq : s.tasks[p.station],
     };
     if (allowed(s, p, a)) act(s, id, a);
     p.target = null;

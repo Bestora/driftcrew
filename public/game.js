@@ -1,5 +1,5 @@
-import { slots, departure } from "./ship.js";
-export { slots };
+import { slots, departure, power, serviceTick, clearService } from "./ship.js";
+export { slots, power };
 import { ready } from "./charge.js";
 import { helpers, resizeTeam } from "./crew.js";
 import { prepare, deal } from "./pool.js";
@@ -14,7 +14,7 @@ import {
   resolve,
   scenarios,
 } from "./routes.js";
-import { stations, move as walk } from "./walk.js";
+import { stations, at, move as walk } from "./walk.js";
 export const parts = ["Turbine", "Panzerung", "Doppellaser", "Kondensator"];
 export const bonus = [
   "+15 Kurspunkte pro Steueraufgabe",
@@ -39,6 +39,9 @@ export const fresh = () => ({
   shield: 20,
   broken: [],
   mods: [],
+  service: null,
+  serviceAt: null,
+  lastService: null,
   time: 0,
   rechargeAt: 10,
   next: 8,
@@ -46,8 +49,6 @@ export const fresh = () => ({
   tasks: [0, 0, 0, 0, 0],
   turn: 0,
 });
-export const power = (s, type) =>
-  s.mods.filter((m) => m.type === type && !s.broken.includes(m.slot)).length;
 export function extendVoyage(s) {
   if (s.map.length >= sectors || ["win", "lost"].includes(s.phase)) return;
   s.map.push(...chart().map.slice(s.map.length));
@@ -89,6 +90,21 @@ export function act(s, id, a) {
   }
   if (a.turn !== s.turn) return;
   const player = s.crew[id];
+  if (a.type === "maintain") {
+    if (
+      s.phase === "flight" &&
+      s.service &&
+      s.service.slot === a.slot &&
+      a.seq === s.service.seq &&
+      at(s, player) === a.slot &&
+      !player.path?.length &&
+      !s.broken.includes(a.slot)
+    ) {
+      clearService(s);
+      reward(s, player, -1);
+    }
+    return;
+  }
   const skill = (k) => (player?.role === k ? rank(player) : 0);
   if (s.phase === "dock" && a.type === "buy") {
     buy(s, a.item);
@@ -215,6 +231,7 @@ export function tick(s, dt) {
       s.shield = Math.min(60, s.shield + 5 * power(s, 3));
   }
   incident(s);
+  if (s.phase === "flight") serviceTick(s);
   if (s.phase === "flight") helpers(s, act);
   if (s.phase !== "flight") return;
   if (s.boost > s.time && !s.thrust) s.boost += dt;
@@ -257,6 +274,7 @@ export function tick(s, dt) {
       );
       if (options.length)
         s.broken.push(options[Math.floor(Math.random() * options.length)]);
+      if (s.service && s.broken.includes(s.service.slot)) clearService(s);
       s.hp = Math.min(s.hp, 100 + 25 * power(s, 1));
     }
     s.hp = Math.max(0, s.hp - Math.max(0, 25 - s.shield));

@@ -5,9 +5,11 @@ export function taskKey(s, room) {
   const k = stations.indexOf(room);
   const job = s.broken.includes(room)
     ? "repair"
-    : s.event && scenarios[s.event.type][4] === k
-      ? "event" + s.event.type
-      : s.tasks[k];
+    : s.service?.slot === room
+      ? "maintain" + s.service.seq
+      : s.event && scenarios[s.event.type][4] === k
+        ? "event" + s.event.type
+        : s.tasks[k];
   return [room, s.turn, job].join(":");
 }
 

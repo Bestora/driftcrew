@@ -1,3 +1,4 @@
+import { hullLimit } from "./ship.js";
 export const sectors = 10;
 export const distance = (level) =>
   level === 10 ? 250 : level >= 6 ? 200 : level >= 4 ? 140 : 100;
@@ -106,14 +107,7 @@ export function incident(s) {
 export function resolve(s, success) {
   const i = s.event.type;
   if (success) {
-    if (i === 3)
-      s.hp = Math.min(
-        100 +
-          25 *
-            s.mods.filter((m) => m.type === 1 && !s.broken.includes(m.slot))
-              .length,
-        s.hp + 35,
-      );
+    if (i === 3) s.hp = Math.min(hullLimit(s), s.hp + 35);
     if (i === 4) s.thrust = Math.min(100 - s.dist, s.thrust + 35);
   } else {
     if (i === 0) s.hp -= 20;

@@ -1,3 +1,4 @@
+import { hullLimit } from "./ship.js";
 import { sectors } from "./routes.js";
 export const goods = [
   ["Reparatur +35", "Repairs +35", 25],
@@ -52,10 +53,7 @@ export function contract(s) {
 export function buy(s, i) {
   if (!s.stock.includes(i) || goods[i][2] > s.credits) return;
   if (i === 0) {
-    const cap =
-      100 +
-      25 *
-        s.mods.filter((m) => m.type === 1 && !s.broken.includes(m.slot)).length;
+    const cap = hullLimit(s);
     if (s.hp >= cap) return;
     s.hp = Math.min(cap, s.hp + 35);
   }

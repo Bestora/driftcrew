@@ -108,10 +108,12 @@ export function move(s, p, index, dt) {
   }
 }
 export function allowed(s, p, a) {
-  if (!["solve", "repair", "event"].includes(a.type)) return true;
+  if (!["solve", "repair", "event", "maintain"].includes(a.type)) return true;
   const room = at(s, p);
   return (
     room !== -1 &&
-    (a.type === "repair" ? room === a.slot : room === stations[a.station])
+    (["repair", "maintain"].includes(a.type)
+      ? room === a.slot
+      : room === stations[a.station])
   );
 }

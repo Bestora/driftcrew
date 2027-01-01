@@ -16,7 +16,7 @@ export function slots(s) {
 
 // Each intact connection pays out once on departure. Count module pairs only once.
 export function links(s, slot) {
-  return rooms(s).filter((i) => adjacent(slot, i) && !s.broken.includes(i));
+  return rooms(s).filter((i) => adjacent(slot, i) && !offline(s, i));
 }
 export const affinity = [2, 12, 6, 8];
 export function supply(s, slot, type) {
@@ -40,7 +40,7 @@ export function departure(s) {
     shield: s.shield,
   };
   for (const m of s.mods) {
-    if (s.broken.includes(m.slot)) continue;
+    if (offline(s, m.slot)) continue;
     const gains = supply(s, m.slot, m.type);
     for (const k of Object.keys(total))
       total[k] += gains[k] / (k === "shield" ? 2 : 1);
@@ -48,4 +48,51 @@ export function departure(s) {
   const limits = { thrust: 100, ammo: 4, boost: 30, spares: 60, shield: 60 };
   for (const k of Object.keys(total)) total[k] = Math.min(limits[k], total[k]);
   return total;
+}
+
+// A single service clock for the whole ship. Pausing and docking freeze it.
+export const upkeepGames = [
+  ["gears", "valve", "fuel", "tune"],
+  ["wires", "patch", "locks", "magnets"],
+  ["clean", "aim", "laser", "sweep"],
+  ["balance", "fuse", "relay", "lights"],
+];
+export const offline = (s, slot) =>
+  s.broken.includes(slot) ||
+  (s.service?.slot === slot && s.time >= s.service.until);
+export const power = (s, type) =>
+  s.mods.filter((m) => m.type === type && !offline(s, m.slot)).length;
+export const hullLimit = (s) => 100 + 25 * power(s, 1);
+export function clearService(s) {
+  s.lastService = s.service.slot;
+  s.service = null;
+  s.serviceAt = s.time + 45;
+}
+export function serviceTick(s) {
+  if (!s.mods.length) return;
+  if (s.service) {
+    const { slot, failAt } = s.service;
+    if (s.broken.includes(slot)) clearService(s);
+    else if (s.time >= failAt) {
+      s.broken.push(slot);
+      clearService(s);
+    }
+  } else {
+    s.serviceAt ??= s.time + 15;
+    if (s.time >= s.serviceAt && !s.event && !s.broken.length) {
+      const choices = s.mods.filter(
+        (m) => m.slot !== s.lastService || s.mods.length === 1,
+      );
+      const m = choices[Math.floor(Math.random() * choices.length)];
+      const games = upkeepGames[m.type];
+      s.service = {
+        slot: m.slot,
+        seq: s.time,
+        kind: games[Math.floor(Math.random() * games.length)],
+        until: s.time + 25,
+        failAt: s.time + 45,
+      };
+    }
+  }
+  s.hp = Math.min(s.hp, hullLimit(s));
 }

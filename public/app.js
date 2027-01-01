@@ -1,4 +1,11 @@
-import { affinity, departure, links, supply } from "./ship.js";
+import {
+  offline,
+  hullLimit,
+  affinity,
+  departure,
+  links,
+  supply,
+} from "./ship.js";
 import { taskKey, reportTask, workingAt } from "./activity.js";
 import { charge, ready } from "./charge.js";
 import { playback } from "./motion.js";
@@ -134,7 +141,7 @@ function receive(m) {
       if (!m.action.type) reportTask(s, p, m.action.working, true, Date.now());
       if (m.action.type === "go") input(s, p, m.action);
       if (
-        ["solve", "repair", "event"].includes(m.action.type) &&
+        ["solve", "repair", "event", "maintain"].includes(m.action.type) &&
         allowed(s, p, m.action)
       )
         act(s, owner, m.action);
@@ -393,9 +400,7 @@ function scene() {
               '"></strong><meter id="bar' +
               i +
               '" min="0" max="' +
-              [100 + 25 * s.mods.filter((m) => m.type === 1).length, 60, 100][
-                i
-              ] +
+              [hullLimit(s), 60, 100][i] +
               '"></meter></div>',
           )
           .join("") +
@@ -425,7 +430,7 @@ function blueprint() {
     if (!label) return "<div></div>";
     return (
       '<span class="' +
-      (s.broken.includes(i) ? "bad" : connected.includes(i) ? "linked" : "") +
+      (offline(s, i) ? "bad" : connected.includes(i) ? "linked" : "") +
       '">' +
       (base.includes(i)
         ? label
@@ -1098,26 +1103,36 @@ function alerts(s) {
   for (const { slot, type, station, urgency } of needs(s)) {
     const event = type === "event";
     const repair = type === "repair";
-    const deadline = event
-      ? s.event.until
-      : !repair && station === 1
-        ? s.rocks[0]
-        : null;
+    const maintenance = type === "maintain";
+    const down = maintenance && s.time >= s.service.until;
+    const deadline = maintenance
+      ? down
+        ? s.service.failAt
+        : s.service.until
+      : event
+        ? s.event.until
+        : !repair && station === 1
+          ? s.rocks[0]
+          : null;
     const seconds =
       deadline == null
         ? ""
         : " " + Math.max(0, Math.ceil(deadline - s.time)) + "s";
-    const label = repair
-      ? txt("Reparatur", "Repair")
-      : event
-        ? txt("Alarm", "Alert")
-        : [
-            txt("Schub", "Thrust"),
-            txt("Feuer", "Fire"),
-            txt("Laden", "Charge"),
-            "Boost",
-            txt("Hülle", "Hull"),
-          ][station];
+    const label = maintenance
+      ? down
+        ? txt("Aus", "Off")
+        : txt("Wartung", "Service")
+      : repair
+        ? txt("Reparatur", "Repair")
+        : event
+          ? txt("Alarm", "Alert")
+          : [
+              txt("Schub", "Thrust"),
+              txt("Feuer", "Fire"),
+              txt("Laden", "Charge"),
+              "Boost",
+              txt("Hülle", "Hull"),
+            ][station];
     const urgent = repair || event || urgency >= 90;
     hints.set(slot, {
       label: label + seconds,
@@ -1136,7 +1151,8 @@ function flight() {
   if (k >= 0) station = k;
   const broken = s.broken.includes(room);
   const emergency = s.event && scenarios[s.event.type][4] === k && !broken;
-  const can = broken || k >= 0;
+  const service = !broken && s.service?.slot === room ? s.service : null;
+  const can = broken || !!service || k >= 0;
   const dest = me?.path?.at(-1);
   if (!can || dest != null) opened = false;
   if (autoRoom && (autoRoom.turn !== s.turn || me?.moveId > autoRoom.seq))
@@ -1155,6 +1171,7 @@ function flight() {
     s.turn,
     s.broken,
     s.event?.type,
+    s.service?.slot,
     s.mods,
     bots(s).length,
     Object.keys(s.crew).length,
@@ -1187,7 +1204,10 @@ function flight() {
                     : "") +
                   partName(slot) +
                   '<span class="hint"></span><span class="operator"></span>',
-                (i >= 5 && s.mods.length > 4 && !s.broken.includes(slot)
+                (i >= 5 &&
+                s.mods.length > 4 &&
+                !s.broken.includes(slot) &&
+                s.service?.slot !== slot
                   ? "passive "
                   : "") +
                   (dest === slot ? "target" : room === slot ? "active" : ""),
@@ -1293,7 +1313,7 @@ function flight() {
     "%" +
     (s.boost > s.time ? " ⚡" : "");
   for (const [key, fraction] of [
-    ["health", s.hp / (100 + s.mods.filter((m) => m.type === 1).length * 25)],
+    ["health", s.hp / hullLimit(s)],
     ["shield", s.shield / 60],
     ["course", s.dist / 100],
   ])
@@ -1303,7 +1323,12 @@ function flight() {
     );
   $("#incident").classList.toggle(
     "alarm",
-    !!(s.event || s.rocks.length || s.broken.length),
+    !!(
+      s.event ||
+      s.rocks.length ||
+      s.broken.length ||
+      (s.service && s.time >= s.service.until)
+    ),
   );
   $("#money").textContent = s.credits + " CR";
   const v = s.event && scenarios[s.event.type];
@@ -1328,6 +1353,21 @@ function flight() {
         " · " +
         s.broken.map(partName).join(" · "),
     );
+  if (s.service) {
+    const { slot, until, failAt } = s.service;
+    const down = s.time >= until;
+    const remaining = Math.ceil((down ? failAt : until) - s.time);
+    warnings.push(
+      "⚙ " +
+        partName(slot) +
+        " · " +
+        (down
+          ? txt("Bonus aus · Defekt in ", "Offline · Failure in ")
+          : txt("Wartung · Bonus aus in ", "Service · Offline in ")) +
+        remaining +
+        "s",
+    );
+  }
   $("#incident").textContent =
     warnings.join("  /  ") ||
     (s.outcome?.until > s.time
@@ -1371,24 +1411,28 @@ function flight() {
   if (taskEl.dataset.key === key && taskEl.dataset.wait !== key && !full)
     return;
   taskEl.dataset.key = key;
-  const kind = emergency
-    ? jobs[s.event.type]
-    : s.bags?.[broken ? 5 : k]?.[0] || "order";
+  const kind = service
+    ? service.kind
+    : emergency
+      ? jobs[s.event.type]
+      : s.bags?.[broken ? 5 : k]?.[0] || "order";
   $("#job").textContent =
-    (broken ? "⚠ " : emergency ? "✦ " : "") +
+    (service ? "⚙ " : broken ? "⚠ " : emergency ? "✦ " : "") +
     partName(room) +
     " · " +
-    (broken
-      ? txt("Reparatur", "Repair")
-      : emergency
-        ? pick(v)
-        : [
-            txt("Schub", "Thrust"),
-            txt("2 Salven", "2 volleys"),
-            tr("Schild"),
-            "Boost",
-            txt("Auto-Reparatur", "Auto repair"),
-          ][k]);
+    (service
+      ? txt("Wartung", "Service")
+      : broken
+        ? txt("Reparatur", "Repair")
+        : emergency
+          ? pick(v)
+          : [
+              txt("Schub", "Thrust"),
+              txt("2 Salven", "2 volleys"),
+              tr("Schild"),
+              "Boost",
+              txt("Auto-Reparatur", "Auto repair"),
+            ][k]);
   if (full || idle) {
     const value = [
       Math.round(s.dist + s.thrust) + "%",
@@ -1424,13 +1468,16 @@ function flight() {
   taskEl.replaceChildren(root);
   panel(root, kind, () => {
     if (!root.isConnected || taskEl.dataset.key !== key) return;
-    const seq = s.tasks[k];
+    const seq = service ? service.seq : s.tasks[k];
     taskEl.innerHTML = '<h2 class="done">✓</h2>';
-    action(broken ? "repair" : emergency ? "event" : "solve", {
-      station: Math.max(0, k),
-      slot: room,
-      seq,
-    });
+    action(
+      service ? "maintain" : broken ? "repair" : emergency ? "event" : "solve",
+      {
+        station: Math.max(0, k),
+        slot: room,
+        seq,
+      },
+    );
     setTimeout(() => {
       if (taskEl.dataset.key === key) taskEl.dataset.key = "";
     }, 1200);

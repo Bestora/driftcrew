@@ -50,6 +50,11 @@ test("Zehn Sektoren, neun Anbauten und Sieg", () => {
           station: scenarios[s.event.type][4],
           turn: s.turn,
         });
+      if (s.service && s.phase === "flight") {
+        const { slot, seq } = s.service;
+        s.crew.pilot = { ...s.crew.pilot, ...center(slot) };
+        act(s, "pilot", { type: "maintain", turn: s.turn, slot, seq });
+      }
       solve(s, 1);
     }
     if (i === 9) break;
@@ -81,7 +86,7 @@ test("Schild verhindert Defekte und Laser räumt Asteroiden ab", () => {
   solve(s, 1);
   assert.deepEqual(s.rocks, []);
 });
-import { move, input, at, allowed } from "./public/walk.js";
+import { center, move, input, at, allowed } from "./public/walk.js";
 import { scenarios } from "./public/routes.js";
 test("Wege um Ecken und Bedienung vor Ort", () => {
   const s = launch(),
@@ -442,4 +447,84 @@ test("Zweite Reisehälfte hat längere Wege und einen zweiten Zwischenfall", () 
   });
   tick(s, 0.1);
   assert.equal(s.event, null);
+});
+
+import { upkeepGames, hullLimit } from "./public/ship.js";
+function maintenance(type = 0) {
+  const s = launch();
+  s.next = 1000;
+  s.due = null;
+  s.mods = [{ type, slot: 1 }];
+  s.serviceAt = 0;
+  tick(s, 0.1);
+  return s;
+}
+test("Für jeden Anbau gibt es vier passende Wartungsspiele", () => {
+  for (let i = 0; i < 4; i++) {
+    const s = maintenance(i);
+    assert.equal(new Set(upkeepGames[i]).size, 4);
+    for (const kind of upkeepGames[i]) assert.ok(catalog.includes(kind));
+    assert.ok(upkeepGames[i].includes(s.service.kind));
+    assert.equal(needs(s).find((j) => j.slot === 1).type, "maintain");
+  }
+});
+test("Bonus pausiert nach 25 Sekunden, nach 45 Sekunden ist Reparatur nötig", () => {
+  const s = maintenance(1);
+  s.hp = 125;
+  tick(s, 24);
+  assert.equal(power(s, 1), 1);
+  act(s, "host", { type: "pause" });
+  tick(s, 100);
+  assert.equal(power(s, 1), 1);
+  act(s, "host", { type: "pause" });
+  tick(s, 1.1);
+  assert.equal(s.hp, 100);
+  assert.equal(hullLimit(s), 100);
+  assert.equal(power(s, 1), 0);
+  assert.equal(departure(s).ammo, 0);
+  assert.deepEqual(s.broken, []);
+  tick(s, 20);
+  assert.equal(s.service, null);
+  assert.deepEqual(s.broken, [1]);
+  assert.equal(needs(s).find((j) => j.slot === 1).type, "repair");
+  act(s, "pilot", { type: "repair", turn: s.turn, slot: 1 });
+  assert.equal(power(s, 1), 1);
+  assert.equal(departure(s).ammo, 1);
+});
+test("Nur Wartung vor Ort mit gültiger Aufgabe stellt den Bonus einmalig wieder her", () => {
+  const s = maintenance();
+  s.crew.a = center(7);
+  const action = {
+    type: "maintain",
+    slot: 1,
+    turn: s.turn,
+    seq: s.service.seq,
+  };
+  tick(s, 26);
+  assert.equal(power(s, 0), 0);
+  assert.ok(!allowed(s, s.crew.a, action));
+  act(s, "a", action);
+  assert.ok(s.service);
+  s.crew.a = center(1);
+  act(s, "a", { ...action, seq: 7 });
+  assert.ok(s.service);
+  act(s, "a", action);
+  act(s, "a", action);
+  assert.equal(s.crew.a.xp, 1);
+  assert.equal(power(s, 0), 1);
+  assert.equal(s.service, null);
+  s.mods.push({ slot: 3, type: 2 });
+  tick(s, 44);
+  assert.equal(s.service, null);
+  tick(s, 2);
+  assert.equal(s.service.slot, 3);
+});
+test("NPC übernimmt eine unbesetzte Wartungsaufgabe", () => {
+  const s = maintenance(2);
+  s.shield = 60;
+  s.thrust = 50;
+  act(s, "host", { type: "team", delta: 1 });
+  for (let i = 0; i < 75; i++) tick(s, 0.1);
+  assert.equal(s.service, null);
+  assert.equal(s.lastService, 1);
 });
