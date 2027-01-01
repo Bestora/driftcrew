@@ -1286,6 +1286,12 @@ document.onkeydown = (e) => {
     return;
   }
   if (k === "e") handle("use");
+  if (k === "escape" && showMods && roomLayout.matches) {
+    showMods = false;
+    render();
+    $(".roomToggle")?.focus();
+    return;
+  }
   if (k === "escape") {
     opened = false;
     render();
@@ -1347,8 +1353,89 @@ function alerts(s) {
     hints.set(h.i, { label: danger(h.k), urgent: true, color: "#ff8568" });
   return hints;
 }
+const roomLayout = matchMedia("(min-width: 851px) and (pointer: fine)");
+roomLayout.addEventListener("change", () => {
+  showMods = false;
+  signature = "";
+});
+function roomButtons(room, dest, desktop) {
+  const buttons = base
+    .concat(
+      s.mods.flatMap((m) =>
+        desktop ? [m.slot, ...(m.extra || [])] : [m.slot],
+      ),
+    )
+    .map((slot, i) => {
+      const inactive =
+        i >= 5 &&
+        s.mods.length > 4 &&
+        !s.broken.includes(slot) &&
+        s.service?.slot !== slot;
+      const shortcut =
+        i < 5 ? '<span class="shortcut">' + (i + 1) + " </span>" : "";
+      const prefix = s.broken.includes(slot) ? "⚠ " : shortcut;
+      const module = s.mods.find(
+        (m) => m.extra?.includes(slot) || m.slot === slot,
+      );
+      const suffix =
+        desktop && module?.extra
+          ? " " + ([module.slot, ...module.extra].indexOf(slot) + 1)
+          : "";
+      const label = prefix + partName(slot) + suffix;
+      return btn(
+        "go" + slot,
+        (desktop ? '<span class="roomName">' + label + "</span>" : label) +
+          '<span class="hint"></span><span class="operator"></span>',
+        (inactive ? "passive " : "") +
+          (dest === slot ? "target" : room === slot ? "active" : ""),
+      );
+    });
+  if (!desktop)
+    return (
+      buttons.join("") +
+      (s.mods.length > 4
+        ? btn(
+            "modules",
+            txt("Module", "Modules") + " " + (showMods ? "−" : "+"),
+            "toggleMods",
+          )
+        : "")
+    );
+  return (
+    buttons.slice(0, 5).join("") +
+    '<button data-a="modules" class="roomToggle" aria-expanded="' +
+    showMods +
+    '" aria-controls="roomList" ' +
+    (!s.mods.length ? "disabled" : "") +
+    ">" +
+    txt("Module", "Modules") +
+    " " +
+    s.mods.length +
+    " " +
+    (showMods ? "▾" : "▴") +
+    '<span class="hint"></span></button>' +
+    '<div id="roomList" ' +
+    (showMods ? "" : "hidden") +
+    ">" +
+    buttons.slice(5).join("") +
+    "</div>"
+  );
+}
+document.addEventListener(
+  "click",
+  (e) => {
+    if (
+      showMods &&
+      roomLayout.matches &&
+      !e.target.closest("#roomList,.roomToggle")
+    )
+      showMods = false;
+  },
+  true,
+);
 let hints = new Map();
 function flight() {
+  const desktop = roomLayout.matches && !pad;
   hints = alerts(s);
   const me = s.crew[pad ? owner : id],
     room = at(s, me),
@@ -1369,6 +1456,7 @@ function flight() {
   const active = can && dest == null && (pad || opened);
   const sig = JSON.stringify([
     "flight",
+    desktop,
     showMods,
     room,
     dest,
@@ -1397,39 +1485,16 @@ function flight() {
       (pad ? "" : btn("use", "×", "exit")) +
       '<small id="job"></small><div id="task"></div></div></div>' +
       (!(host && tv)
-        ? '<div class="controls"><div class="jump ' +
+        ? '<div class="controls ' +
+          (desktop ? "roomBar" : "") +
+          '"><div class="jump ' +
           (showMods ? "expanded" : "") +
           '">' +
-          base
-            .concat(s.mods.map((m) => m.slot))
-            .map((slot, i) =>
-              btn(
-                "go" + slot,
-                (s.broken.includes(slot)
-                  ? "⚠ "
-                  : i < 5
-                    ? '<span class="shortcut">' + (i + 1) + " </span>"
-                    : "") +
-                  partName(slot) +
-                  '<span class="hint"></span><span class="operator"></span>',
-                (i >= 5 &&
-                s.mods.length > 4 &&
-                !s.broken.includes(slot) &&
-                s.service?.slot !== slot
-                  ? "passive "
-                  : "") +
-                  (dest === slot ? "target" : room === slot ? "active" : ""),
-              ),
-            )
-            .join("") +
-          (s.mods.length > 4
-            ? btn(
-                "modules",
-                txt("Module", "Modules") + " " + (showMods ? "−" : "+"),
-                "toggleMods",
-              )
-            : "") +
+          roomButtons(room, dest, desktop) +
           "</div>" +
+          (desktop && dest == null && !can
+            ? '<span class="roomIdle">WASD</span>'
+            : "") +
           (dest != null
             ? '<span class="travel">' +
               txt("Unterwegs zu ", "Walking to ") +
@@ -1507,8 +1572,27 @@ function flight() {
           "%"
         : "");
     if (badge.textContent !== status) badge.textContent = status;
+    if (desktop)
+      button.title = [partName(slot), status, who].filter(Boolean).join(" · ");
     button.classList.toggle("urgent", !!hint?.urgent);
     button.classList.toggle("needed", !!hint && !hint.urgent);
+  }
+  const toggle = $(".roomToggle");
+  if (toggle) {
+    const alarms = [...hints].filter(([i]) => !base.includes(i));
+    const urgent = alarms.some(([, h]) => h.urgent);
+    const label = alarms.length
+      ? (urgent ? "⚠ " : "⚙ ") + alarms.length
+      : !base.includes(dest ?? room) && (dest ?? room) >= 0
+        ? partName(dest ?? room)
+        : "";
+    const badge = toggle.querySelector(".hint");
+    if (badge.textContent !== label) badge.textContent = label;
+    toggle.classList.toggle("urgent", urgent);
+    toggle.classList.toggle("needed", !urgent && alarms.length > 0);
+    toggle.title = alarms
+      .map(([i, h]) => partName(i) + " · " + h.label)
+      .join("\n");
   }
   const q = s.quest;
   $("#sector").textContent = tr("SEKTOR") + " " + s.level + "/" + s.map.length;
@@ -1608,6 +1692,7 @@ function flight() {
       : s.thrust > 0
         ? txt("Kurs stabil", "On course")
         : txt("Steuer bedienen, um zu fliegen", "Use the helm to fly"));
+  if (desktop) $("#incident").title = $("#incident").textContent;
   $("#mission").textContent =
     (me
       ? me.name +

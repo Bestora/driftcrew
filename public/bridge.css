@@ -487,3 +487,162 @@ body[data-phase="away"] #ui {
     max-width: 60px;
   }
 }
+
+/* Desktop room controls keep the same footprint during travel and repairs. */
+@media (min-width: 851px) and (pointer: fine) {
+  body.flight:not(.pad) {
+    scrollbar-gutter: stable;
+  }
+  .flight .bridge:has(.roomBar) #incident {
+    height: 28px;
+    max-width: 100%;
+    overflow: auto;
+    line-height: 21px;
+    scrollbar-width: thin;
+  }
+  .flight .bridge:has(.roomBar):has(#ops) .viewport {
+    height: clamp(290px, 100svh - 340px, 730px);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .flight .bridge:has(.roomBar) #terminal {
+    max-height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .flight .bridge:has(.roomBar) #radar {
+    flex: none;
+  }
+  .flight .bridge:has(.roomBar) #ops {
+    min-height: 0;
+    max-height: none;
+  }
+  .flight .bridge:has(.roomBar) .viewport #console:not([hidden]) {
+    max-height: 100%;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .flight .roomBar {
+    width: min(100%, 1030px);
+    margin: 10px auto 6px;
+    display: grid;
+    grid-template-columns: minmax(0, 6fr) minmax(128px, 1.15fr);
+    gap: 10px;
+    align-items: center;
+    position: relative;
+  }
+  .roomBar .jump {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 7px;
+    position: relative;
+  }
+  .roomBar .jump:before {
+    display: none;
+  }
+  .flight .roomBar .jump button {
+    height: 66px;
+    min-width: 0;
+    padding: 4px 4px 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    font: 600 clamp(13px, 1.1vw, 15px)/18px body;
+    text-overflow: ellipsis;
+  }
+  .roomBar .hint,
+  .roomBar .operator:not(:empty) {
+    margin: auto;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .roomBar .hint {
+    font-size: clamp(10px, 0.92vw, 12px);
+  }
+  .roomBar .shortcut {
+    font: 12px mono;
+    color: #a0b6d6;
+  }
+  .roomBar .roomIdle,
+  .roomBar .travel,
+  .roomBar .use {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    max-height: 66px;
+    padding: 5px;
+    font: 14px/1.2 body;
+    overflow-wrap: anywhere;
+  }
+  .roomBar .use {
+    min-height: 48px;
+  }
+  .roomBar .roomIdle {
+    font: 13px mono;
+    color: #b9c9e6;
+    letter-spacing: 2px;
+  }
+  .roomBar .roomToggle:disabled {
+    opacity: 0.52;
+    cursor: default;
+  }
+  .roomBar .roomToggle[aria-expanded="true"] {
+    border-color: #69f1d0;
+    color: #69f1d0;
+  }
+  .roomBar #roomList:not([hidden]) {
+    position: absolute;
+    bottom: calc(100% + 10px);
+    right: 0;
+    z-index: 10;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: min(100%, 480px);
+    max-height: calc(100svh - 155px);
+    overflow-y: auto;
+    gap: 8px;
+    padding: 12px;
+    background: #101b35;
+    border: 1px solid #53688f;
+    border-radius: 14px;
+    box-shadow: 0 10px 32px #040919bf;
+  }
+  .roomBar .jump #roomList button {
+    font-size: 14px;
+    height: 60px;
+  }
+}
+@media (min-width: 851px) and (pointer: fine) {
+  .roomBar .jump > button[data-a^="go"] {
+    position: relative;
+  }
+  .roomBar .jump > button[data-a^="go"] > span {
+    position: absolute;
+    left: 3px;
+    right: 3px;
+    line-height: 16px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .roomBar .roomName {
+    top: 5px;
+  }
+  .roomBar .jump > button > .hint {
+    top: 23px;
+  }
+  .roomBar .jump > button > .operator {
+    top: 39px;
+  }
+  .roomBar #roomList .roomName {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .flight .bridge:has(.roomBar) .telemetry {
+    flex-wrap: nowrap;
+    gap: clamp(8px, 2vw, 32px);
+    font-size: clamp(13px, 1.3vw, 16px);
+    white-space: nowrap;
+  }
+}
