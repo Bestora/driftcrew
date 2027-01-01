@@ -1137,3 +1137,129 @@ body[data-phase="win"] .card {
     zoom: 0.86;
   }
 }
+.scene .route {
+  width: min(98%, 480px);
+  gap: 4px;
+}
+.scene .route b {
+  font-size: 12px;
+  padding: 7px;
+}
+.dock span,
+.dock button {
+  font: 12px mono;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 0;
+  padding: 4px 0;
+  gap: 3px;
+}
+.dock button b {
+  font-size: 13px;
+}
+.dock button.chosen {
+  color: #121935;
+  background: var(--hot);
+  font-size: 20px;
+  border: solid 1px #ffcf81;
+}
+.dock .linked {
+  background: #164542;
+  color: #8effdf;
+  outline: 1px solid var(--cyan);
+}
+.spec,
+.launchStats {
+  margin: 10px 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.launchStats {
+  padding: 10px;
+  background: #0e1b31;
+  border-radius: 8px;
+  color: #c6d6ef;
+}
+.launchStats b {
+  color: var(--cyan);
+}
+.toggleMods {
+  display: none;
+}
+@media (max-width: 850px), (pointer: coarse) {
+  .toggleMods {
+    display: block;
+  }
+  .jump:not(.expanded) .passive:not(.target, .active) {
+    display: none;
+  }
+  .dock {
+    padding: 8px;
+    gap: 4px;
+  }
+  .dock span {
+    font-size: 11px;
+  }
+}
+.dock .favored {
+  color: #ffd47c;
+  border: 1px dashed #ffc968;
+  background: #413144;
+}
+.dock .favored::before {
+  content: "★";
+  font-size: 11px;
+}
+.spec b {
+  color: #ffd47c;
+}
+@media (max-height: 820px) {
+  body[data-phase="dock"] main {
+    padding: 6px 0 16px;
+  }
+  body[data-phase="dock"] .card {
+    padding: 14px;
+  }
+  body[data-phase="dock"] h2 {
+    margin: 4px 0 8px;
+    font-size: 28px;
+  }
+  body[data-phase="dock"] .stock {
+    margin: 6px 0;
+  }
+  body[data-phase="dock"] .stock button {
+    padding: 6px;
+    font-size: 13px;
+  }
+  body[data-phase="dock"] .dock {
+    padding: 7px;
+    gap: 4px;
+  }
+  body[data-phase="dock"] .spec,
+  body[data-phase="dock"] .launchStats {
+    margin: 6px 0;
+    font-size: 13px;
+  }
+  body[data-phase="dock"] .primary {
+    padding: 10px;
+    font-size: 17px;
+  }
+}
+@media (max-width: 850px) {
+  body[data-phase="dock"] .scene {
+    display: none;
+  }
+  body[data-phase="dock"] main {
+    gap: 12px;
+  }
+}
+.dock span {
+  font:
+    600 clamp(10px, 2.8vw, 12px)/1.1 body,
+    sans-serif;
+  overflow-wrap: anywhere;
+  display: grid;
+  place-items: center;
+}

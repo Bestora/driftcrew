@@ -38,11 +38,11 @@ test("Doppelte Nachrichten, Pause und Rechte", () => {
   tick(s, 1);
   assert.equal(s.dist, 3);
 });
-test("Fünf Sektoren, vier Anbauten und Sieg", () => {
+test("Zehn Sektoren, neun Anbauten und Sieg", () => {
   const s = launch();
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 10; i++) {
     for (let j = 0; j < 3; j++) solve(s, 0);
-    for (let t = 0; t < 350; t++) {
+    for (let t = 0; t < 850 && s.phase === "flight"; t++) {
       tick(s, 0.1);
       if (s.event)
         act(s, "pilot", {
@@ -52,20 +52,21 @@ test("Fünf Sektoren, vier Anbauten und Sieg", () => {
         });
       solve(s, 1);
     }
-    if (i === 4) break;
+    if (i === 9) break;
     assert.equal(s.phase, "map");
     act(s, "pilot", { type: "route", col: 1, turn: s.turn });
     assert.equal(s.phase, "dock");
-    s.offers = [i];
-    act(s, "pilot", { type: "build", turn: s.turn, slot: 7, part: i });
+    const part = i % 4;
+    s.offers = [part];
+    act(s, "pilot", { type: "build", turn: s.turn, slot: 7, part });
     assert.equal(s.mods.length, i);
     act(s, "pilot", {
       type: "build",
       turn: s.turn,
       slot: slots(s)[0],
-      part: i,
+      part,
     });
-    assert.equal(power(s, i), 1);
+    assert.equal(power(s, part), Math.floor(i / 4) + 1);
   }
   assert.equal(s.phase, "win");
 });
@@ -363,4 +364,82 @@ test("Reparatur, Aufbruch und NPC-Wege haben eigene Belegungszustände", () => {
   assert.equal(workingAt(s, bot), -1);
   bot.started = 0;
   assert.equal(workingAt(s, bot), 7);
+});
+import { departure, supply, links } from "./public/ship.js";
+import { extendVoyage } from "./public/game.js";
+test("Kanten, passende Module und Defekte bestimmen die Startwerte", () => {
+  const s = launch();
+  assert.deepEqual(links(s, 1).sort(), [2, 6]);
+  assert.equal(supply(s, 1, 0).boost, 12);
+  assert.equal(supply(s, 1, 2).ammo, 2);
+  assert.equal(supply(s, 3, 3).thrust, 30);
+  assert.equal(supply(s, 13, 1).spares, 30);
+  s.mods = [
+    { slot: 1, type: 0 },
+    { slot: 0, type: 2 },
+  ];
+  assert.deepEqual(departure(s), {
+    boost: 12,
+    ammo: 1,
+    thrust: 0,
+    shield: 26,
+    spares: 0,
+  });
+  s.broken = [1];
+  assert.deepEqual(departure(s), {
+    boost: 0,
+    ammo: 0,
+    thrust: 0,
+    shield: 20,
+    spares: 0,
+  });
+  s.mods = [{ slot: 5, type: 2 }];
+  s.broken = [6];
+  assert.equal(departure(s).ammo, 0);
+});
+test("Vorschau trifft Startwerte, Vorräte bleiben gedeckelt", () => {
+  const s = launch();
+  s.phase = "dock";
+  s.time = 18;
+  s.offers = [3];
+  s.cell = 20;
+  s.boost = 47;
+  s.ammo = 4;
+  const next = departure({ ...s, mods: [{ type: 3, slot: 3 }] });
+  act(s, "pilot", { type: "build", part: 3, slot: 3, turn: s.turn });
+  assert.equal(s.thrust, next.thrust);
+  assert.equal(s.thrust, 50);
+  assert.equal(s.boost - s.time, next.boost);
+  assert.equal(next.boost, 30);
+  tick(s, 10);
+  assert.equal(s.shield, 25);
+});
+test("Laufende kurze Reise einmalig erweitern, alte Routen behalten", () => {
+  const s = launch();
+  s.map.length = s.markets.length = 5;
+  const old = structuredClone(s.map);
+  extendVoyage(s);
+  extendVoyage(s);
+  assert.equal(s.map.length, 10);
+  assert.equal(s.markets.length, 10);
+  assert.deepEqual(s.map.slice(0, 5), old);
+});
+test("Zweite Reisehälfte hat längere Wege und einen zweiten Zwischenfall", () => {
+  const s = launch();
+  s.level = 6;
+  s.due = null;
+  s.thrust = 100;
+  s.next = 200;
+  tick(s, 1);
+  assert.equal(s.dist, 1.5);
+  s.dist = 50;
+  tick(s, 0.1);
+  assert.equal(s.event.type, s.map[5][2]);
+  act(s, "pilot", {
+    type: "event",
+    station: scenarios[s.event.type][4],
+    turn: s.turn,
+  });
+  tick(s, 0.1);
+  assert.equal(s.event, null);
 });

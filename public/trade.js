@@ -1,3 +1,4 @@
+import { sectors } from "./routes.js";
 export const goods = [
   ["Reparatur +35", "Repairs +35", 25],
   ["Schild auffüllen", "Refill shield", 18],
@@ -27,7 +28,7 @@ export const gear = [
 ];
 export const rank = (p) => Math.min(5, 1 + Math.floor((p?.xp || 0) / 4));
 export function economy() {
-  const markets = Array.from({ length: 5 }, () => {
+  const markets = Array.from({ length: sectors }, () => {
     const hub = Math.floor(Math.random() * 3);
     return [0, 1, 2].map((i) => (i === hub ? 2 : Math.random() < 0.42 ? 1 : 0));
   });
@@ -46,7 +47,7 @@ export function contract(s) {
   if (!s?.ammo) options.push(1);
   if (!s || s.shield < 60) options.push(2);
   const k = options[Math.floor(Math.random() * options.length)];
-  return { k, n: 0, goal: k === 0 ? 2 : 1 };
+  return { k, n: 0, goal: k === 0 && !s ? 2 : 1 };
 }
 export function buy(s, i) {
   if (!s.stock.includes(i) || goods[i][2] > s.credits) return;

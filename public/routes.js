@@ -1,3 +1,8 @@
+export const sectors = 10;
+export const distance = (level) =>
+  level === 10 ? 250 : level >= 6 ? 200 : level >= 4 ? 140 : 100;
+export const secondEvent = (s, row, col) =>
+  row >= 5 ? s.map[row][(col + 1) % 3] : null;
 export const scenarios = [
   [
     "Kühlmittelleck",
@@ -65,7 +70,7 @@ export function shuffle(items) {
 }
 export function chart() {
   return {
-    map: Array.from({ length: 5 }, () =>
+    map: Array.from({ length: sectors }, () =>
       shuffle([0, 1, 2, 3, 4, 5]).slice(0, 3),
     ),
     path: [1],
@@ -83,6 +88,20 @@ export function incident(s) {
     s.event = { type: s.map[s.level - 1][s.path.at(-1)], until: s.time + 17 };
   }
   if (s.event && s.time >= s.event.until) resolve(s, false);
+  if (
+    s.phase === "flight" &&
+    s.level >= 6 &&
+    s.dist >= 50 &&
+    !s.event &&
+    !s.secondDone &&
+    s.due == null
+  ) {
+    s.secondDone = true;
+    s.event = {
+      type: secondEvent(s, s.level - 1, s.path.at(-1)),
+      until: s.time + 17,
+    };
+  }
 }
 export function resolve(s, success) {
   const i = s.event.type;

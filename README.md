@@ -16,7 +16,9 @@ Arbeitstitel für ein kooperatives Browser-Spiel. Ein Spieler öffnet die Seite 
 - **Vorräte** laden sich nach jeder gelösten Aufgabe auf. Bis zu drei Aufgaben programmieren den Kurs für den ganzen Sektor. Der Laser speichert vier automatische Salven, die Werkstatt bis zu 60 Punkte für automatische Hüllenreparaturen. Über „Nachladen“ könnt ihr Reserven aufbauen. Rot markiert dringende Einsätze, Gelb zeigt weitere Aufgaben. Defekte schalten die jeweilige Automatik aus.
 - **An Bord** am Steuer Schub programmieren, mit dem Laser Asteroiden abschießen und den Schild laden. Im Antrieb gibt es einen zeitweisen Geschwindigkeitsbonus, in der Werkstatt repariert ihr die Hülle. Defekte direkt im betroffenen Raum beheben.
 - **Charaktere** erhalten pro abgeschlossener Aufgabe einen Erfahrungspunkt. Alle vier Punkte steigt die gewählte Fähigkeit bis Level 5. Skins und Accessoires sind kosmetisch.
-- **Reise** durch fünf Sektoren mit zufälligen Ereignissen. Der Crew-Auftrag pro Sektor bringt 30 Credits, ein gelöstes Ereignis 15. Zwischen den Etappen wählt ihr eine Route, könnt gegebenenfalls handeln und dockt eines von drei Modulen an. Die erste Auswahl gilt für alle. Ein neuer Versuch setzt die Fähigkeiten und die gemeinsame Kasse zurück.
+- **Schiffsbau** auf dem Werftraster gibt pro gemeinsamer Kante bei jedem Start einen Bonus. Neben dem Steuer gibt es 15 Kurspunkte, neben dem Laser eine Salve, neben dem Antrieb 6 Sekunden Boost, neben der Werkstatt 15 Reparaturpunkte. Der Stern markiert den doppelten Bonus für Kondensator am Steuer, Doppellaser am Laser, Turbine am Antrieb und Panzerung an der Werkstatt. Zwei benachbarte Anbauten liefern zusammen 6 Schildpunkte. Defekte Verbindungen zählen erst nach der Reparatur wieder. Die Vorschau berücksichtigt die Speichergrenzen.
+- **Ab Sektor 6** gibt es einen zweiten Zwischenfall auf halber Strecke. Der letzte Sektor ist 250 km lang und bringt Dreiergruppen von Asteroiden.
+- **Reise** durch zehn Sektoren mit zufälligen Ereignissen. Der Crew-Auftrag pro Sektor bringt 30 Credits, ein gelöstes Ereignis 15. Zwischen den Etappen wählt ihr eine Route, könnt gegebenenfalls handeln und dockt eines von drei Modulen an. Erst „Bauen & starten“ bestätigt die Platzierung für alle. Ein neuer Versuch setzt die Fähigkeiten und die gemeinsame Kasse zurück.
 
 ## How to play
 
@@ -31,7 +33,9 @@ One player opens the page, copies the crew link and keeps the host tab active. S
 - **Couch co-op** – Select TV only. Scan the shared QR code next to Copy link on each phone. Pick a character, then tap a room. Your character walks there and opens the console automatically.
 - **Stations** – Plot the course at the helm, shoot incoming asteroids, charge shields, boost the engine and restore hull points in the workshop. Fix damaged rooms on site.
 - **Progression** – Completing tasks upgrades your role every four points up to level 5. Accessories and skins are cosmetic.
-- **Voyage** – Survive five sectors, resolve events and earn credits through crew quests. Choose a route, shop at trading hubs or roaming merchants, then attach one of three modules. The first selection counts. A new run resets skills and the shared wallet.
+- **Shipbuilding** grants a launch bonus for each shared edge. The helm adds 15 course points, the laser one volley, the engine 6 seconds of boost and the workshop 15 repair points. Stars indicate double bonuses for capacitors at the helm, twin lasers at the laser, turbines at the engine and armor at the workshop. Each adjacent pair of modules grants 6 shield. Broken links are inactive until repaired. The preview accounts for storage limits.
+- **From sector 6** a second incident occurs halfway through each sector. The final sector spans 250 km and brings waves of three asteroids.
+- **Voyage** – Survive ten sectors, resolve events and earn credits through crew quests. Choose a route, shop at trading hubs or roaming merchants, then attach one of three modules. Build & launch confirms the placement for the entire crew. A new run resets skills and the shared wallet.
 
 ## Entwicklung / Development
 

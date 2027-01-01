@@ -1,8 +1,12 @@
+import { slots, departure } from "./ship.js";
+export { slots };
 import { ready } from "./charge.js";
 import { helpers, resizeTeam } from "./crew.js";
 import { prepare, deal } from "./pool.js";
 import { economy, buy, market, contract, reward, rank } from "./trade.js";
 import {
+  sectors,
+  distance,
   chart,
   reachable,
   shuffle,
@@ -13,10 +17,10 @@ import {
 import { stations, move as walk } from "./walk.js";
 export const parts = ["Turbine", "Panzerung", "Doppellaser", "Kondensator"];
 export const bonus = [
-  "+25 % Schub",
-  "+25 Hülle & Reparatur",
-  "+1 Treffer pro Salve",
-  "+10 Schild pro Ladung",
+  "+15 Kurspunkte pro Steueraufgabe",
+  "+25 maximale Hülle, sofort +55 Hülle",
+  "+1 Ziel pro Salve und +1 Salve pro Ladung",
+  "+10 Schild pro Ladung, +5 alle 10 s",
 ];
 export const fresh = () => ({
   ...chart(),
@@ -36,6 +40,7 @@ export const fresh = () => ({
   broken: [],
   mods: [],
   time: 0,
+  rechargeAt: 10,
   next: 8,
   rocks: [],
   tasks: [0, 0, 0, 0, 0],
@@ -43,19 +48,14 @@ export const fresh = () => ({
 });
 export const power = (s, type) =>
   s.mods.filter((m) => m.type === type && !s.broken.includes(m.slot)).length;
-export const slots = (s) =>
-  Array.from({ length: 15 }, (_, i) => i).filter(
-    (i) =>
-      ![...stations, ...s.mods.map((m) => m.slot)].includes(i) &&
-      [...stations, ...s.mods.map((m) => m.slot)].some(
-        (j) =>
-          Math.abs((i % 5) - (j % 5)) +
-            Math.abs(Math.floor(i / 5) - Math.floor(j / 5)) ===
-          1,
-      ),
-  );
+export function extendVoyage(s) {
+  if (s.map.length >= sectors || ["win", "lost"].includes(s.phase)) return;
+  s.map.push(...chart().map.slice(s.map.length));
+  s.markets.push(...economy().markets.slice(s.markets.length));
+}
 export function act(s, id, a) {
   if (!a) return;
+  extendVoyage(s);
   prepare(s);
   if (id === "host") {
     if (a.type === "team") {
@@ -126,16 +126,20 @@ export function act(s, id, a) {
   ) {
     s.mods.push({ type: a.part, slot: a.slot });
     if (a.part === 1) s.hp = Math.min(100 + power(s, 1) * 25, s.hp + 55);
+    const start = departure(s);
     Object.assign(s, {
+      ...start,
+      boost: s.time + start.boost,
       phase: "flight",
       turn: s.turn + 1,
       level: s.level + 1,
-      thrust: s.cell,
+      rechargeAt: s.time + 10,
       cell: 0,
-      quest: contract(s),
+      quest: contract(start),
       dist: 0,
       next: s.time + 6,
       due: s.time + 10,
+      secondDone: false,
       event: null,
       outcome: null,
       rocks: [],
@@ -166,10 +170,10 @@ export function act(s, id, a) {
   if (k === 0)
     s.thrust = Math.min(
       100 - s.dist,
-      s.thrust + 35 + skill(0) + 8.75 * power(s, 0),
+      s.thrust + 35 + skill(0) + 15 * power(s, 0),
     );
   if (k === 1) {
-    s.ammo = Math.min(4, (s.ammo || 0) + 2);
+    s.ammo = Math.min(4, (s.ammo || 0) + 2 + power(s, 2));
     s.gunner = skill(2);
     fire(s);
   }
@@ -199,20 +203,30 @@ function mend(s) {
   s.spares -= amount;
 }
 export function tick(s, dt) {
+  extendVoyage(s);
   prepare(s);
   Object.values(s.crew).forEach((p, i) => walk(s, p, i, dt));
   if (s.phase !== "flight") return;
   s.time += dt;
+  s.rechargeAt ??= s.time + 10;
+  if (s.time >= s.rechargeAt) {
+    s.rechargeAt = s.time + 10;
+    if (!s.broken.includes(7))
+      s.shield = Math.min(60, s.shield + 5 * power(s, 3));
+  }
   incident(s);
   if (s.phase === "flight") helpers(s, act);
   if (s.phase !== "flight") return;
   if (s.boost > s.time && !s.thrust) s.boost += dt;
-  const move = Math.min(s.thrust, dt * (s.boost > s.time ? 5 : 3));
+  const move = Math.min(
+    s.thrust,
+    (dt * (s.boost > s.time ? 5 : 3) * 100) / distance(s.level),
+  );
   s.dist += move;
   s.thrust -= move;
   if (s.dist >= 99.999) {
     s.dist = 100;
-    s.phase = s.level === 5 ? "win" : "map";
+    s.phase = s.level === s.map.length ? "win" : "map";
     s.credits += 15;
     s.offers = shuffle([0, 1, 2, 3]).slice(0, 3);
     s.event = null;
@@ -220,13 +234,17 @@ export function tick(s, dt) {
     return;
   }
   if (s.time >= s.next) {
-    s.rocks.push(s.time + 7);
+    // Later sectors introduce paired targets and a final three-rock barrage.
+    const count = s.level === 10 ? 3 : s.level >= 6 ? 2 : 1;
+    for (let i = 0; i < count; i++) s.rocks.push(s.time + 7 + i * 1.25);
     s.rocks.sort((a, b) => a - b);
     s.next =
       s.time +
       Math.max(
-        2.6,
-        9 - s.level - 0.8 * Object.values(s.crew).filter((p) => !p.bot).length,
+        3.8,
+        9 -
+          s.level * 0.45 -
+          0.5 * Object.values(s.crew).filter((p) => !p.bot).length,
       );
   }
   fire(s);

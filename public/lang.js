@@ -14,8 +14,8 @@ const en = {
   Eisbruch: "Ice Rift",
   Schattenriff: "Shadow Reef",
   Sonnenkern: "Solar Core",
-  "Durchquert fünf Sektoren und baut euer Schiff aus.":
-    "Cross five sectors and upgrade your ship.",
+  "Durchquert zehn Sektoren und baut euer Schiff aus.":
+    "Cross ten sectors and upgrade your ship.",
   Hülle: "Hull",
   Kurs: "Course",
   "VOR DEM START": "PRE-FLIGHT",
@@ -65,10 +65,11 @@ const en = {
   Panzerung: "Armor",
   Doppellaser: "Twin laser",
   Kondensator: "Capacitor",
-  "+25 % Schub": "+25% thrust",
-  "+25 Hülle & Reparatur": "+25 hull & repairs",
-  "+1 Treffer pro Salve": "+1 hit per volley",
-  "+10 Schild pro Ladung": "+10 shield per charge",
+  "+15 Kurspunkte pro Steueraufgabe": "+15 course points per helm task",
+  "+25 maximale Hülle, sofort +55 Hülle": "+25 max hull, repair 55 immediately",
+  "+1 Ziel pro Salve und +1 Salve pro Ladung":
+    "+1 target per volley and +1 volley per charge",
+  "+10 Schild pro Ladung, +5 alle 10 s": "+10 shield per charge, +5 every 10 s",
   Vollbild: "Fullscreen",
 };
 export const english =

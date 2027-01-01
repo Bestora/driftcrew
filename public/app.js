@@ -1,3 +1,4 @@
+import { affinity, departure, links, supply } from "./ship.js";
 import { taskKey, reportTask, workingAt } from "./activity.js";
 import { charge, ready } from "./charge.js";
 import { playback } from "./motion.js";
@@ -6,7 +7,7 @@ import { training } from "./training.js";
 import { audioToggle, audioFrame } from "./sound.js";
 import { deck, avatar } from "./deck.js";
 import { roles, skins, gear, rank, market, goods } from "./trade.js";
-import { jobs, scenarios, reachable } from "./routes.js";
+import { distance, secondEvent, jobs, scenarios, reachable } from "./routes.js";
 import { at, stations, allowed, input } from "./walk.js";
 const lang = english ? 1 : 0;
 const pick = (x) => x[lang];
@@ -28,7 +29,7 @@ document.querySelector("#lang").onclick = () => {
   localStorage.language = english ? "de" : "en";
   window.reloadGame ? window.reloadGame() : location.reload();
 };
-import { fresh, act, tick, parts, bonus, slots } from "./game.js";
+import { extendVoyage, fresh, act, tick, parts, bonus, slots } from "./game.js";
 import { draw } from "./art.js";
 import { renderSVG } from "./lib/vendor/uqr.js";
 const $ = (q) => document.querySelector(q),
@@ -72,6 +73,9 @@ if (s && !s.map) {
     due: s.time + 10,
   };
 }
+if (host) extendVoyage(s);
+let selectedSlot = null,
+  showMods = false;
 let name = pad ? "pad" : sessionStorage.nick || (host ? tr("Kapitän") : ""),
   station = +(sessionStorage.station || 0),
   part = 0,
@@ -364,22 +368,31 @@ function scene() {
   return (
     '<section class="scene"><div class="eyebrow">' +
     tr("SEKTOR") +
-    " 0" +
-    s.level +
-    " &nbsp; / &nbsp; 05</div><h1>" +
+    " " +
+    String(s.level).padStart(2, "0") +
+    " / " +
+    s.map.length +
+    "</div><h1>" +
     [
       tr("Glutgürtel"),
       tr("Ionennebel"),
       tr("Eisbruch"),
       tr("Schattenriff"),
       tr("Sonnenkern"),
+      txt("Jadestrom", "Jade Stream"),
+      txt("Pulsarsee", "Pulsar Sea"),
+      txt("Rostmond", "Rust Moon"),
+      txt("Nullzone", "Null Zone"),
+      txt("Sternentor", "Star Gate"),
     ][s.level - 1] +
     '</h1><canvas width="320" height="154" id="ship"></canvas>' +
     (s.phase === "lobby"
       ? '<div class="route">' +
-        [1, 2, 3, 4, 5].map((i) => "<b>0" + i + "</b>").join("") +
+        s.map
+          .map((_, i) => "<b>" + String(i + 1).padStart(2, "0") + "</b>")
+          .join("") +
         "</div><p>" +
-        tr("Durchquert fünf Sektoren und baut euer Schiff aus.") +
+        tr("Durchquert zehn Sektoren und baut euer Schiff aus.") +
         "</p>"
       : '<div class="hud">' +
         [tr("Hülle"), tr("Schild"), tr("Kurs")]
@@ -400,6 +413,96 @@ function scene() {
           .join("") +
         '</div><div id="warning"></div>') +
     "</section>"
+  );
+}
+function blueprint() {
+  const free = slots(s);
+  const slot = free.includes(selectedSlot) ? selectedSlot : null;
+  const connected = slot == null ? [] : links(s, slot);
+  const grid = Array.from({ length: 15 }, (_, i) => {
+    if (free.includes(i)) {
+      const neighbours = links(s, i);
+      const n = neighbours.length;
+      return btn(
+        "slot" + i,
+        i === slot ? "✓" : "＋<b>" + n + "</b>",
+        i === slot
+          ? "chosen"
+          : neighbours.includes(affinity[part])
+            ? "favored"
+            : "",
+      );
+    }
+    const label = partName(i);
+    if (!label) return "<div></div>";
+    return (
+      '<span class="' +
+      (s.broken.includes(i) ? "bad" : connected.includes(i) ? "linked" : "") +
+      '">' +
+      (base.includes(i)
+        ? label
+        : label.replace(/(Doppel|Konden|Panze|Capaci)/, "$1<wbr>")) +
+      "</span>"
+    );
+  }).join("");
+  const intro =
+    '<p class="spec">' +
+    tr(bonus[part]) +
+    "<br><b>★ " +
+    partName(affinity[part]) +
+    txt(" nebenan · doppelter Startbonus", " next door · double launch bonus") +
+    '</b></p><div class="dock">' +
+    grid +
+    "</div>";
+  if (slot == null)
+    return (
+      intro +
+      '<p class="spec">' +
+      txt(
+        "Wähle ein Feld. Die Zahl zeigt aktive Nachbarn. Jede gemeinsame Kante gibt bei jedem Start einen Bonus.",
+        "Pick a tile. Numbers count active neighbours. Each shared edge gives a bonus at every launch.",
+      ) +
+      "</p>"
+    );
+  const gain = supply(s, slot, part);
+  const start = departure({ ...s, mods: [...s.mods, { slot, type: part }] });
+  const effects = [
+    [gain.thrust, txt("Kurs", "Course"), "%"],
+    [gain.ammo, txt("Salven", "Volleys"), ""],
+    [gain.boost, "Boost", "s"],
+    [gain.spares, txt("Reparatur", "Repairs"), ""],
+    [gain.shield, tr("Schild"), ""],
+  ]
+    .filter(([n]) => n)
+    .map(([n, label, unit]) => label + " +" + n + unit);
+  return (
+    intro +
+    '<div class="launchStats" aria-live="polite"><b>' +
+    (effects.join(" · ") || txt("Keine aktive Verbindung", "No active link")) +
+    "</b><br>" +
+    txt("Startwerte", "Launch") +
+    " · " +
+    txt("Kurs", "Course") +
+    " " +
+    start.thrust +
+    "% · Laser " +
+    start.ammo +
+    "/4 · " +
+    tr("Schild") +
+    " " +
+    start.shield +
+    "/60 · Boost " +
+    Math.ceil(start.boost) +
+    "s · " +
+    txt("Reserve", "Spares") +
+    " " +
+    start.spares +
+    "/60</div>" +
+    btn(
+      "launch",
+      txt("Bauen & starten", "Build & launch") + " →",
+      "primary wide",
+    )
   );
 }
 function cockpit() {
@@ -448,25 +551,8 @@ function cockpit() {
       s.offers
         .map((i) => btn("part" + i, tr(parts[i]), i === part ? "active" : ""))
         .join("") +
-      "</div><p>" +
-      tr(bonus[part]) +
-      '</p><div class="dock">' +
-      Array.from({ length: 15 }, (_, i) =>
-        slots(s).includes(i)
-          ? btn("slot" + i, "+")
-          : partName(i)
-            ? '<span class="' +
-              (s.broken.includes(i) ? "bad" : "") +
-              '">' +
-              partName(i).slice(0, 4) +
-              "</span>"
-            : "<div></div>",
-      ).join("") +
-      "</div><p>" +
-      tr(
-        "Wählt ein freies Feld (+). Die erste Platzierung startet den nächsten Sektor.",
-      ) +
-      "</p>"
+      "</div>" +
+      blueprint()
     );
   }
   if (s.phase !== "flight")
@@ -490,6 +576,8 @@ function cockpit() {
     );
 }
 function render() {
+  if (s?.phase !== "dock") selectedSlot = null;
+  if (s?.phase !== "flight") showMods = false;
   const connected = s && paired(s.crew[pad ? owner : id]);
   $("#pair").textContent =
     pad || !name || (host && tv) || (!hash && !host)
@@ -541,6 +629,7 @@ function render() {
   if (s.phase !== "lobby") $("#sim")?.close();
   document.body.classList.toggle("flight", s.phase === "flight");
   if (s.phase === "flight") {
+    if (!document.querySelector(".bridge")) window.scrollTo(0, 0);
     flight();
     return;
   }
@@ -560,6 +649,8 @@ function render() {
     ]),
     station,
     part,
+    selectedSlot,
+    s.map.length,
 
     s.broken,
     s.credits,
@@ -722,7 +813,16 @@ function handle(a) {
   if (a === "abort" && confirm(tr("Flug für alle beenden?"))) action("reset");
   if (["pause", "start", "reset"].includes(a)) action(a);
   if (a.startsWith("part")) part = n;
-  if (a.startsWith("slot")) action("build", { slot: Number(a.slice(4)), part });
+  if (a.startsWith("slot")) {
+    selectedSlot = Number(a.slice(4));
+    requestAnimationFrame(() =>
+      $(".launchStats + [data-a=launch]")?.scrollIntoView({ block: "nearest" }),
+    );
+  }
+  if (a === "launch" && s.phase === "dock" && slots(s).includes(selectedSlot)) {
+    action("build", { slot: selectedSlot, part });
+  }
+  if (a === "modules") showMods = !showMods;
   render();
 }
 ui.onsubmit = (e) => {
@@ -853,10 +953,15 @@ function destinations() {
     s.credits +
     " CR</small><h2>" +
     txt("Route wählen", "Choose route") +
+    " · " +
+    (s.level + 1) +
+    "/" +
+    s.map.length +
     "</h2>" +
     s.map[s.level]
       .map((type, i) => {
-        const v = scenarios[type];
+        const v = scenarios[type],
+          next = scenarios[secondEvent(s, s.level, i)];
         return reachable(s, i)
           ? btn(
               "route" + i,
@@ -868,6 +973,7 @@ function destinations() {
                 pick(v) +
                 "</b><br>" +
                 v[2 + lang] +
+                (next ? "<br>50% · " + next[6] + " " + pick(next) : "") +
                 "<br>✦ " +
                 marketName(s.markets[s.level][i]),
               "choice",
@@ -877,8 +983,12 @@ function destinations() {
       .join("") +
     "<p>" +
     txt(
-      "Die erste Wahl gilt für alle.",
-      "The first choice sets the route for everyone.",
+      "Distanz " +
+        distance(s.level + 1) +
+        " km · Die erste Wahl gilt für alle.",
+      "Distance " +
+        distance(s.level + 1) +
+        " km · First choice sets the route.",
     ) +
     "</p>"
   );
@@ -886,13 +996,14 @@ function destinations() {
 function starMap() {
   let lines = "",
     nodes = "";
-  for (let r = 0; r < 5; r++)
+  const first = Math.max(0, Math.min(s.level - 2, s.map.length - 5));
+  for (let r = first; r < first + 5; r++)
     for (let j = 0; j < 3; j++) {
       const x = 70 + j * 152,
-        y = 412 - r * 91,
+        y = 412 - (r - first) * 91,
         v = scenarios[s.map[r][j]];
       if (r === 0 && j !== 1) continue;
-      if (r < 4)
+      if (r < first + 4)
         for (let k = 0; k < 3; k++)
           if (Math.abs(k - j) <= 1)
             lines +=
@@ -949,6 +1060,7 @@ function motion() {
   });
 }
 function travel(slot) {
+  showMods = false;
   const me = s.crew[pad ? owner : id];
   if (!me || s.phase !== "flight") return;
   if (pad && !me.path?.length && at(s, me) === slot) return;
@@ -1048,6 +1160,7 @@ function flight() {
   const active = can && dest == null && (pad || opened);
   const sig = JSON.stringify([
     "flight",
+    showMods,
     room,
     dest,
     active,
@@ -1071,7 +1184,9 @@ function flight() {
       (pad ? "" : btn("use", "×", "exit")) +
       '<small id="job"></small><div id="task"></div></div></div>' +
       (!(host && tv)
-        ? '<div class="controls"><div class="jump">' +
+        ? '<div class="controls"><div class="jump ' +
+          (showMods ? "expanded" : "") +
+          '">' +
           base
             .concat(s.mods.map((m) => m.slot))
             .map((slot, i) =>
@@ -1084,10 +1199,20 @@ function flight() {
                     : "") +
                   partName(slot) +
                   '<span class="hint"></span><span class="operator"></span>',
-                dest === slot ? "target" : room === slot ? "active" : "",
+                (i >= 5 && s.mods.length > 4 && !s.broken.includes(slot)
+                  ? "passive "
+                  : "") +
+                  (dest === slot ? "target" : room === slot ? "active" : ""),
               ),
             )
             .join("") +
+          (s.mods.length > 4
+            ? btn(
+                "modules",
+                txt("Module", "Modules") + " " + (showMods ? "−" : "+"),
+                "toggleMods",
+              )
+            : "") +
           "</div>" +
           (dest != null
             ? '<span class="travel">' +
@@ -1130,7 +1255,7 @@ function flight() {
     if (!workers.has(slot)) workers.set(slot, []);
     workers.get(slot).push(p.name);
   }
-  for (const button of ui.querySelectorAll(".jump button")) {
+  for (const button of ui.querySelectorAll(".jump button[data-a^=go]")) {
     const slot = Number(button.dataset.a.slice(2));
     const names = workers.get(slot) || [];
     const operator = button.querySelector(".operator");
@@ -1169,7 +1294,7 @@ function flight() {
     button.classList.toggle("needed", !!hint && !hint.urgent);
   }
   const q = s.quest;
-  $("#sector").textContent = tr("SEKTOR") + " 0" + s.level;
+  $("#sector").textContent = tr("SEKTOR") + " " + s.level + "/" + s.map.length;
   $("#health").textContent = "♥ " + tr("Hülle") + " " + s.hp;
   $("#shield").textContent = "◈ " + tr("Schild") + " " + s.shield;
   $("#course").textContent =
@@ -1233,6 +1358,8 @@ function flight() {
         rank(me) +
         " · "
       : "") +
+    distance(s.level) +
+    " km · " +
     txt("Auftrag", "Quest") +
     " · " +
     labels[q.k] +
@@ -1330,6 +1457,7 @@ window.retire = () => {
 window.gameReady = (latest) => {
   if (latest?.s) {
     s = structuredClone(latest.s);
+    if (host) extendVoyage(s);
     opened = latest.opened;
     part = latest.part;
     link = latest.link;

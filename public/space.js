@@ -26,6 +26,11 @@ const themes = [
   ["#addcff", "#5859ad", "#305bc4"],
   ["#ff70a9", "#a83167", "#652ecb"],
   ["#ffdf79", "#af3629", "#6e2d94"],
+  ["#75ffd6", "#11627a", "#3568bc"],
+  ["#efafff", "#653080", "#383684"],
+  ["#ffc09c", "#ad4522", "#2b5486"],
+  ["#bddbff", "#2b4791", "#372148"],
+  ["#ffedab", "#b32254", "#80279b"],
 ];
 function planet(x, y, r, accent, rings) {
   glow(x, y, r * 1.6, accent + "ad");
