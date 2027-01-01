@@ -137,44 +137,64 @@ export function arcade(root, kind, start, finish) {
     reveal();
   }
   if (kind === "stars") {
-    const { field, drag, label, miss } = board(
+    const { field, drag, label, miss, later } = board(
       "Sternbild",
       "Constellation",
       "Zieh ohne Absetzen von 1 bis 5.",
       "Trace 1 through 5 in one stroke.",
     );
-    let n = 0;
-    const dots = shuffle(range(6))
+    field.innerHTML = `<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"
+      style="position:absolute;inset:0;filter:drop-shadow(0 0 4px #53ecc8)" fill="none" stroke="#76f6da" stroke-linecap="round">
+      <polyline vector-effect="non-scaling-stroke" stroke-width="4"/>
+      <line stroke-width="3" stroke-dasharray="6 6" visibility="hidden"/>
+    </svg>`;
+    const path = field.querySelector("polyline"),
+      preview = field.querySelector("line");
+    const points = shuffle(range(6))
       .slice(0, 5)
-      .map((v, i) => {
-        const el = document.createElement("span");
-        el.textContent = i + 1;
-        el.className = "spot";
-        el.style.left = 16 + (v % 3) * 34 + "%";
-        el.style.top = 25 + Math.floor(v / 3) * 50 + "%";
-        field.append(el);
-        return el;
-      });
+      .map((v) => [16 + (v % 3) * 34, 25 + Math.floor(v / 3) * 50]);
+    const dots = points.map(([x, y], i) => {
+      const el = document.createElement("span");
+      el.textContent = i + 1;
+      el.className = "spot";
+      el.style.left = x + "%";
+      el.style.top = y + "%";
+      field.append(el);
+      return el;
+    });
+    let n = 0;
     label("1 → 2 → 3 → 4 → 5");
     drag(
       field,
       (x, y, e) => {
-        const r = dots[n]?.getBoundingClientRect();
+        if (n === points.length) return;
+        const r = dots[n].getBoundingClientRect();
         if (
-          r &&
           Math.hypot(
             e.clientX - r.left - r.width / 2,
             e.clientY - r.top - r.height / 2,
           ) < 25
         ) {
           dots[n++].classList.add("lit");
-          if (n === 5) done();
+          path.setAttribute("points", points.slice(0, n).join(" "));
+          if (n === points.length) {
+            preview.setAttribute("visibility", "hidden");
+            later(done, 350);
+            return;
+          }
+          preview.setAttribute("x1", points[n - 1][0]);
+          preview.setAttribute("y1", points[n - 1][1]);
+          preview.setAttribute("visibility", "visible");
         }
+        preview.setAttribute("x2", x * 100);
+        preview.setAttribute("y2", y * 100);
       },
       () => {
-        if (n && n < 5) {
+        if (n && n < points.length) {
           miss();
           n = 0;
+          path.removeAttribute("points");
+          preview.setAttribute("visibility", "hidden");
           dots.forEach((v) => v.classList.remove("lit"));
         }
       },
