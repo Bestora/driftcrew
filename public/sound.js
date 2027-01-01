@@ -1,7 +1,7 @@
 import { english } from "./lang.js";
 
 // The shell survives hot swaps. Keep its AudioContext and playback position.
-const shell = window.dev ? window.parent : window;
+const shell = window.reloadGame ? window.parent : window;
 const text = (de, en) => (english ? en : de);
 const readLevel = (key, fallback) => {
   const saved = Number(localStorage.getItem("drift." + key) ?? fallback);

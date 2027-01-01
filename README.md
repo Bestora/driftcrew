@@ -54,7 +54,11 @@ Changes under public/ boot a candidate in a hidden frame on each connected dev c
 
 ## GitHub Pages
 
-Set Pages to GitHub Actions. Pushes to main run the rules tests and publish public/. On Pages, the host browser exchanges encrypted messages through third-party MQTT and Nostr relays. Availability depends on these services and network filters. Share links only with trusted players. Pages and local development use separate rooms.
+Offene Tabs prüfen alle 15 Sekunden und bei der Rückkehr zum Tab, ob eine neue Version verfügbar ist. Die laufende Runde bleibt während des Ladens aktiv. Bei „Update bereit“ schließt die aktuelle Aufgabe ab oder verlasst die Konsole. Offene Dialoge und die Namenseingabe warten ebenfalls. Ein fehlgeschlagenes Update wird erneut versucht. Änderungen an der Ladeansicht oder am Netzwerktransport benötigen ein Neuladen.
+
+Set Pages to GitHub Actions. Pushes to main run the rules tests and build site/ via pages.mjs. The persistent shell checks version.json every 15 seconds and on tab focus. Each build has its own directory so JavaScript and styles update together. Active puzzles, open dialogs and name entry defer the swap. The latest game state is transferred on activation. Changes to the shell or network transport require a page refresh.
+
+On Pages, the host browser exchanges encrypted messages through third-party MQTT and Nostr relays. Availability depends on these services and network filters. Share links only with trusted players. Pages and local development use separate rooms.
 
 ## Credits
 

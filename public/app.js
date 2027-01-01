@@ -49,7 +49,7 @@ const keys = new Map();
 document.body.classList.toggle("pad", pad);
 const code = host ? remember("room", crypto.randomUUID()) : hash;
 let link =
-    (window.dev ? parent.location.href : location.href).split("#")[0] +
+    (window.reloadGame ? parent.location.href : location.href).split("#")[0] +
     "#" +
     code,
   send = () => {},
@@ -201,31 +201,19 @@ function save() {
   if (host && !window.preview && !retired)
     sessionStorage["save" + hash] = JSON.stringify(s);
 }
-if (window.dev && hash && !window.preview) connect();
-else if (!window.dev) {
-  const channel = new BroadcastChannel("driftcrew-" + code);
-  channel.onmessage = (e) => receive(e.data);
-  import("./lib/netz.js").then(async ({ verbinde }) => {
-    const relay = await verbinde(code, host ? "tv" : "handy", {
-      onState: (v) => (online = v),
-      onMessage: receive,
-    });
-    send = (m) => {
-      channel.postMessage(m);
-      relay(
-        m,
-        m.state
-          ? "state"
-          : !m.action?.type
-            ? "hello"
-            : ["walk", "go"].includes(m.action.type)
-              ? "motion"
-              : "action",
-      );
-    };
+function startNetwork() {
+  if (window.dev) {
+    if (hash) connect();
+    return;
+  }
+  const bind = (bindRoom) => {
+    send = bindRoom(code, host, receive, (v) => (online = v));
     hello();
-  });
+  };
+  if (window.bindRoom) bind(window.bindRoom);
+  else import("./transport.js").then(({ bindRoom }) => bind(bindRoom));
 }
+if (!window.preview) startNetwork();
 setInterval(hello, 2200);
 addEventListener("pagehide", save);
 function action(type, data = {}) {
@@ -842,7 +830,7 @@ document.onclick = (e) => {
 };
 $("#audio").onclick = () => audioToggle();
 // Fullscreen the persistent shell so a live update can replace its game frame.
-const screenDoc = window.dev ? parent.document : document;
+const screenDoc = window.reloadGame ? parent.document : document;
 const fullButton = $("#full");
 function syncFull() {
   const active = !!screenDoc.fullscreenElement;
@@ -1448,13 +1436,39 @@ function flight() {
     }, 1200);
   });
 }
-window.gameState = () => structuredClone({ s, opened, link, part });
+window.gameState = () =>
+  structuredClone({
+    s,
+    opened,
+    link,
+    part,
+    selectedSlot,
+    showMods,
+    autoRoom,
+    name,
+    station,
+    stamp,
+    last,
+    keys: [...keys],
+  });
 window.retire = () => {
   retired = true;
   screenDoc.removeEventListener("fullscreenchange", syncFull);
   socket?.close();
 };
 window.gameReady = (latest) => {
+  if (latest) {
+    name = latest.name ?? name;
+    station = latest.station ?? station;
+    for (const [id, key] of latest.keys || []) keys.set(id, key);
+    selectedSlot = latest.selectedSlot ?? null;
+    showMods = latest.showMods ?? false;
+    autoRoom = latest.autoRoom;
+    stamp = latest.stamp ?? 0;
+    last = latest.last ?? 0;
+    moveId = Number(sessionStorage.moveId || 0);
+    tv = sessionStorage.tv === "yes";
+  }
   if (latest?.s) {
     s = structuredClone(latest.s);
     if (host) extendVoyage(s);
@@ -1468,7 +1482,8 @@ window.gameReady = (latest) => {
     deck($("#deck"), s, host && tv ? "" : id, partName, performance.now());
   if ($("#ship")) draw(s, performance.now());
   if ($("#portrait")) avatar($("#portrait"), outfit(), performance.now());
+  prev = performance.now();
   window.preview = false;
-  if (hash) connect();
+  startNetwork();
 };
 render();
