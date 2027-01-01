@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Driftcrew</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas id="sky"></canvas>
+    <header>
+      <b class="brand"
+        ><svg viewBox="0 0 42 32" width="40" fill="currentColor">
+          <path
+            d="M0 26 14 4h7L7 26zm11 0L25 4h7L18 26zm11 0 10-16 10 16H31l-2-4-3 4z"
+          /></svg
+        >DRIFTCREW</b
+      ><span id="status">VERBINDE …</span><button id="lang"></button
+      ><button id="full" aria-label="Vollbild">⛶</button>
+    </header>
+    <main id="ui"></main>
+    <div id="toast"></div>
+    <!--dev-->
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

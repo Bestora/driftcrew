@@ -1,0 +1,13 @@
+{
+  "name": "driftcrew",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node dev.js",
+    "online": "node dev.js --online",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  }
+}
